@@ -1,12 +1,12 @@
 package br.com.allypay.controller;
 
+import br.com.allypay.dto.common.PaginatedResponse;
 import br.com.allypay.dto.despesa.CriacaoDespesaRequest;
 import br.com.allypay.dto.despesa.DespesaResponse;
 import br.com.allypay.exception.ApiErrorResponse;
 import br.com.allypay.model.Usuario;
 import br.com.allypay.service.DespesaService;
 import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -14,12 +14,14 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springdoc.core.annotations.ParameterObject;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
-
-import java.util.List;
 
 @Tag(name = "Despesas", description = "Registro e gestão de despesas dentro de um grupo.")
 @RestController
@@ -30,23 +32,24 @@ public class DespesaController {
     private final DespesaService despesaService;
 
     @Operation(
-            summary = "Lista as despesas do grupo",
-            description = "Retorna todas as despesas do grupo informado. Exige que o usuário participe do grupo."
+            summary = "Lista as despesas do grupo (paginado)",
+            description = "Retorna as despesas do grupo de forma paginada e ordenada (padrão: data desc). "
+                    + "Aceita os parâmetros de query page, size e sort. Exige que o usuário participe do grupo."
     )
     @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Lista de despesas",
-                    content = @Content(mediaType = "application/json", array = @ArraySchema(schema = @Schema(implementation = DespesaResponse.class)))),
+            @ApiResponse(responseCode = "200", description = "Página de despesas do grupo"),
             @ApiResponse(responseCode = "403", description = "Usuário não participa do grupo",
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiErrorResponse.class))),
             @ApiResponse(responseCode = "404", description = "Grupo não encontrado",
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiErrorResponse.class)))
     })
     @GetMapping
-    public ResponseEntity<List<DespesaResponse>> listar(
+    public ResponseEntity<PaginatedResponse<DespesaResponse>> listar(
             @PathVariable Long grupoId,
+            @ParameterObject @PageableDefault(size = 20, sort = {"data", "id"}, direction = Sort.Direction.DESC) Pageable pageable,
             @AuthenticationPrincipal Usuario usuario
     ) {
-        return ResponseEntity.ok(despesaService.listar(grupoId, usuario));
+        return ResponseEntity.ok(despesaService.listar(grupoId, usuario, pageable));
     }
 
     @Operation(

@@ -1,5 +1,6 @@
 package br.com.allypay.service;
 
+import br.com.allypay.dto.common.PaginatedResponse;
 import br.com.allypay.dto.despesa.CriacaoDespesaRequest;
 import br.com.allypay.dto.despesa.DespesaResponse;
 import br.com.allypay.dto.usuario.UsuarioResumoResponse;
@@ -11,10 +12,10 @@ import br.com.allypay.model.Usuario;
 import br.com.allypay.repository.DespesaRepository;
 import br.com.allypay.validation.GrupoValidator;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
-import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -42,13 +43,12 @@ public class DespesaService {
         return toResponse(despesaRepository.save(despesa));
     }
 
-    public List<DespesaResponse> listar(Long grupoId, Usuario usuario) {
+    public PaginatedResponse<DespesaResponse> listar(Long grupoId, Usuario usuario, Pageable pageable) {
         Grupo grupo = grupoValidator.validarParticipante(grupoId, usuario);
 
-        return despesaRepository.findByGrupo(grupo)
-                .stream()
-                .map(this::toResponse)
-                .toList();
+        return PaginatedResponse.from(
+                despesaRepository.findByGrupo(grupo, pageable).map(this::toResponse)
+        );
     }
 
     public DespesaResponse editar(
