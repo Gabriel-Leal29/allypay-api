@@ -1,5 +1,6 @@
 package br.com.allypay.service;
 
+import br.com.allypay.dto.common.PaginatedResponse;
 import br.com.allypay.dto.pagamento.CriacaoPagamentoRequest;
 import br.com.allypay.dto.pagamento.PagamentoResponse;
 import br.com.allypay.dto.usuario.UsuarioResumoResponse;
@@ -13,10 +14,10 @@ import br.com.allypay.repository.PagamentoRepository;
 import br.com.allypay.validation.GrupoValidator;
 import br.com.allypay.validation.UsuarioValidator;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
-import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -56,13 +57,12 @@ public class PagamentoService {
         return toResponse(pagamentoRepository.save(pagamento));
     }
 
-    public List<PagamentoResponse> listar(Long grupoId, Usuario usuario) {
+    public PaginatedResponse<PagamentoResponse> listar(Long grupoId, Usuario usuario, Pageable pageable) {
         Grupo grupo = grupoValidator.validarParticipante(grupoId, usuario);
 
-        return pagamentoRepository.findByGrupo(grupo)
-                .stream()
-                .map(this::toResponse)
-                .toList();
+        return PaginatedResponse.from(
+                pagamentoRepository.findByGrupo(grupo, pageable).map(this::toResponse)
+        );
     }
 
     public void excluir(Long grupoId, Long pagamentoId, Usuario usuario) {
