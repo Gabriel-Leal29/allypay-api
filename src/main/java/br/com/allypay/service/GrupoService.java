@@ -1,5 +1,6 @@
 package br.com.allypay.service;
 
+import br.com.allypay.dto.common.PaginatedResponse;
 import br.com.allypay.dto.despesa.ParticipanteResumoResponse;
 import br.com.allypay.dto.despesa.ResumoGrupoResponse;
 import br.com.allypay.dto.divida.DividaResponse;
@@ -17,6 +18,7 @@ import br.com.allypay.repository.PagamentoRepository;
 import br.com.allypay.validation.GrupoValidator;
 import br.com.allypay.validation.UsuarioValidator;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,11 +35,10 @@ public class GrupoService {
     private final PagamentoRepository pagamentoRepository;
     private final SaldoCalculator saldoCalculator;
 
-    public List<GrupoResponse> listar(Long usuarioId) {
-        return grupoRepository.findByParticipantes_Id(usuarioId)
-                .stream()
-                .map(this::toResponse)
-                .toList();
+    public PaginatedResponse<GrupoResponse> listar(Long usuarioId, Pageable pageable) {
+        return PaginatedResponse.from(
+                grupoRepository.findByParticipantes_Id(usuarioId, pageable).map(this::toResponse)
+        );
     }
 
     public GrupoResponse criar(CriacaoGrupoRequest request, Usuario usuario) {

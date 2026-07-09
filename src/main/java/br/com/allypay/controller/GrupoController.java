@@ -1,5 +1,6 @@
 package br.com.allypay.controller;
 
+import br.com.allypay.dto.common.PaginatedResponse;
 import br.com.allypay.dto.despesa.ResumoGrupoResponse;
 import br.com.allypay.dto.divida.DividaResponse;
 import br.com.allypay.dto.grupo.AddParticipanteRequest;
@@ -17,6 +18,9 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springdoc.core.annotations.ParameterObject;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -32,17 +36,16 @@ public class GrupoController {
     private final GrupoService grupoService;
 
     @Operation(
-            summary = "Lista os grupos do usuário",
-            description = "Retorna todos os grupos dos quais o usuário autenticado participa."
+            summary = "Lista os grupos do usuário (paginado)",
+            description = "Retorna os grupos dos quais o usuário autenticado participa, de forma paginada e "
+                    + "ordenada (padrão: nome). Aceita os parâmetros de query page, size e sort."
     )
-    @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Lista de grupos",
-                    content = @Content(mediaType = "application/json", array = @ArraySchema(schema = @Schema(implementation = GrupoResponse.class))))
-    })
     @GetMapping
-    public ResponseEntity<List<GrupoResponse>> listarGrupos(@AuthenticationPrincipal Usuario usuario) {
-        // pega o usuário através do token e puxa os grupos
-        return ResponseEntity.ok(grupoService.listar(usuario.getId()));
+    public ResponseEntity<PaginatedResponse<GrupoResponse>> listarGrupos(
+            @ParameterObject @PageableDefault(size = 20, sort = {"nomeGrupo", "id"}) Pageable pageable,
+            @AuthenticationPrincipal Usuario usuario
+    ) {
+        return ResponseEntity.ok(grupoService.listar(usuario.getId(), pageable));
     }
 
     @Operation(
