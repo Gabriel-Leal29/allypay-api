@@ -23,6 +23,10 @@ public class Grupo {
     @Column(nullable = false)
     private String nomeGrupo;
 
+    @ManyToOne
+    @JoinColumn(name = "criado_por_id")
+    private Usuario criadoPor;
+
     @Builder.Default
     @ManyToMany
     @JoinTable(

@@ -7,6 +7,7 @@ import java.util.List;
 public record GrupoResponse(
         Long id,
         String nomeGrupo,
+        UsuarioResumoResponse dono,
         List<UsuarioResumoResponse> participantes
 ) {
 }
