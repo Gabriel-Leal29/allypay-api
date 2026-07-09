@@ -13,6 +13,7 @@ import br.com.allypay.validation.GrupoValidator;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDate;
 import java.util.List;
 
 @Service
@@ -32,6 +33,8 @@ public class DespesaService {
         Despesa despesa = Despesa.builder()
                 .descricao(request.descricao())
                 .valor(request.valor())
+                .data(request.data() != null ? request.data() : LocalDate.now())
+                .categoria(request.categoria())
                 .grupo(grupo)
                 .pagoPor(usuario)
                 .build();
@@ -60,6 +63,10 @@ public class DespesaService {
 
         despesa.setDescricao(request.descricao());
         despesa.setValor(request.valor());
+        despesa.setCategoria(request.categoria());
+        if (request.data() != null) {
+            despesa.setData(request.data());
+        }
 
         return toResponse(despesaRepository.save(despesa));
     }
@@ -94,6 +101,8 @@ public class DespesaService {
                 despesa.getId(),
                 despesa.getDescricao(),
                 despesa.getValor(),
+                despesa.getData(),
+                despesa.getCategoria(),
                 despesa.getGrupo().getId(),
                 despesa.getGrupo().getNomeGrupo(),
                 new UsuarioResumoResponse(
