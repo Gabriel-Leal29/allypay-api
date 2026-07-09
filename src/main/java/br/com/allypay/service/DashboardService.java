@@ -5,14 +5,15 @@ import br.com.allypay.dto.despesa.DespesaResponse;
 import br.com.allypay.dto.usuario.UsuarioResumoResponse;
 import br.com.allypay.model.Despesa;
 import br.com.allypay.model.Grupo;
+import br.com.allypay.model.Pagamento;
 import br.com.allypay.model.Usuario;
 import br.com.allypay.repository.DespesaRepository;
 import br.com.allypay.repository.GrupoRepository;
+import br.com.allypay.repository.PagamentoRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -26,6 +27,8 @@ public class DashboardService {
 
     private final GrupoRepository grupoRepository;
     private final DespesaRepository despesaRepository;
+    private final PagamentoRepository pagamentoRepository;
+    private final SaldoCalculator saldoCalculator;
 
     public DashboardResponse obter(Usuario usuario) {
         List<Grupo> grupos = grupoRepository.findByParticipantes_Id(usuario.getId());
@@ -38,36 +41,32 @@ public class DashboardService {
         }
 
         List<Despesa> despesas = despesaRepository.findByGrupoIn(grupos);
+        List<Pagamento> pagamentos = pagamentoRepository.findByGrupoIn(grupos);
 
         Map<Long, List<Despesa>> despesasPorGrupo = despesas.stream()
                 .collect(Collectors.groupingBy(d -> d.getGrupo().getId()));
+        Map<Long, List<Pagamento>> pagamentosPorGrupo = pagamentos.stream()
+                .collect(Collectors.groupingBy(p -> p.getGrupo().getId()));
 
-        // Quanto o usuário desembolsou (pagou) somando todos os grupos.
+        // Quanto o usuário desembolsou em despesas, somando todos os grupos.
+        // Quitações são acertos de dívida, não gasto, então não entram aqui.
         BigDecimal totalGasto = somarPagasPor(despesas, usuario);
 
         BigDecimal totalAReceber = BigDecimal.ZERO;
         BigDecimal totalAPagar = BigDecimal.ZERO;
 
         for (Grupo grupo : grupos) {
-            int quantidadeParticipantes = grupo.getParticipantes().size();
-            if (quantidadeParticipantes == 0) {
-                continue;
-            }
-
             List<Despesa> despesasDoGrupo =
                     despesasPorGrupo.getOrDefault(grupo.getId(), List.of());
+            List<Pagamento> pagamentosDoGrupo =
+                    pagamentosPorGrupo.getOrDefault(grupo.getId(), List.of());
 
-            BigDecimal totalDoGrupo = despesasDoGrupo.stream()
-                    .map(Despesa::getValor)
-                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            Map<Long, BigDecimal> saldos = saldoCalculator.calcularSaldos(
+                    grupo.getParticipantes(), despesasDoGrupo, pagamentosDoGrupo);
 
-            BigDecimal valorPorPessoa = totalDoGrupo.divide(
-                    BigDecimal.valueOf(quantidadeParticipantes), 2, RoundingMode.HALF_UP
-            );
-
-            // Saldo do usuário no grupo: positivo = têm a receber; negativo = deve.
-            BigDecimal saldoNoGrupo = somarPagasPor(despesasDoGrupo, usuario)
-                    .subtract(valorPorPessoa);
+            // Saldo do usuário no grupo (já considerando quitações):
+            // positivo = tem a receber; negativo = deve.
+            BigDecimal saldoNoGrupo = saldos.getOrDefault(usuario.getId(), BigDecimal.ZERO);
 
             if (saldoNoGrupo.compareTo(BigDecimal.ZERO) > 0) {
                 totalAReceber = totalAReceber.add(saldoNoGrupo);

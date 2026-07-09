@@ -9,9 +9,11 @@ import br.com.allypay.dto.usuario.UsuarioResumoResponse;
 import br.com.allypay.exception.RegraNegocioException;
 import br.com.allypay.model.Despesa;
 import br.com.allypay.model.Grupo;
+import br.com.allypay.model.Pagamento;
 import br.com.allypay.model.Usuario;
 import br.com.allypay.repository.DespesaRepository;
 import br.com.allypay.repository.GrupoRepository;
+import br.com.allypay.repository.PagamentoRepository;
 import br.com.allypay.validation.GrupoValidator;
 import br.com.allypay.validation.UsuarioValidator;
 import lombok.RequiredArgsConstructor;
@@ -19,7 +21,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.*;
 
 @Service
@@ -29,6 +30,8 @@ public class GrupoService {
     private final UsuarioValidator usuarioValidator;
     private final GrupoRepository grupoRepository;
     private final DespesaRepository despesaRepository;
+    private final PagamentoRepository pagamentoRepository;
+    private final SaldoCalculator saldoCalculator;
 
     public List<GrupoResponse> listar(Long usuarioId) {
         return grupoRepository.findByParticipantes_Id(usuarioId)
@@ -59,6 +62,7 @@ public class GrupoService {
     public void excluir(Long grupoId, Usuario solicitante) {
         Grupo grupo = grupoValidator.validarParticipante(grupoId, solicitante);
 
+        pagamentoRepository.deleteByGrupo(grupo);
         despesaRepository.deleteByGrupo(grupo);
         grupoRepository.delete(grupo);
     }
@@ -91,6 +95,12 @@ public class GrupoService {
                     "Não é possível remover um participante que possui despesas no grupo.");
         }
 
+        if (pagamentoRepository.existsByGrupoAndPagador(grupo, alvo)
+                || pagamentoRepository.existsByGrupoAndRecebedor(grupo, alvo)) {
+            throw new RegraNegocioException(
+                    "Não é possível remover um participante que possui pagamentos no grupo.");
+        }
+
         grupo.getParticipantes().removeIf(u -> u.getId().equals(alvo.getId()));
         return toResponse(grupoRepository.save(grupo));
     }
@@ -100,20 +110,17 @@ public class GrupoService {
         Grupo grupo = grupoValidator.validarParticipante(grupoId, solicitante);
 
         List<Despesa> despesas = despesaRepository.findByGrupo(grupo);
+        List<Pagamento> pagamentos = pagamentoRepository.findByGrupo(grupo);
 
         BigDecimal totalDespesas = despesas.stream()
                 .map(Despesa::getValor)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
         int quantidadeParticipantes = grupo.getParticipantes().size();
+        BigDecimal valorPorPessoa = saldoCalculator.valorPorPessoa(despesas, quantidadeParticipantes);
 
-        BigDecimal valorPorPessoa = quantidadeParticipantes == 0
-                ? BigDecimal.ZERO
-                : totalDespesas.divide(
-                BigDecimal.valueOf(quantidadeParticipantes),
-                2,
-                RoundingMode.HALF_UP
-        );
+        Map<Long, BigDecimal> saldos = saldoCalculator.calcularSaldos(
+                grupo.getParticipantes(), despesas, pagamentos);
 
         List<ParticipanteResumoResponse> participantes = grupo.getParticipantes()
                 .stream()
@@ -124,7 +131,7 @@ public class GrupoService {
                             .map(Despesa::getValor)
                             .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-                    BigDecimal saldo = totalPago.subtract(valorPorPessoa);
+                    BigDecimal saldo = saldos.getOrDefault(usuario.getId(), BigDecimal.ZERO);
 
                     return new ParticipanteResumoResponse(
                             new UsuarioResumoResponse(usuario.getId(), usuario.getNome()),
@@ -146,33 +153,22 @@ public class GrupoService {
     public List<DividaResponse> calcularDividas(Long grupoId, Usuario solicitante) {
         Grupo grupo = grupoValidator.validarParticipante(grupoId, solicitante);
 
-        List<Despesa> despesas = despesaRepository.findByGrupo(grupo);
-        int quantidadeParticipantes = grupo.getParticipantes().size();
-        if (quantidadeParticipantes == 0) {
+        List<Usuario> participantes = grupo.getParticipantes();
+        if (participantes.isEmpty()) {
             return Collections.emptyList();
         }
 
-        BigDecimal totalDespesas = despesas.stream()
-                .map(Despesa::getValor)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-        BigDecimal valorPorPessoa = totalDespesas.divide(
-                BigDecimal.valueOf(quantidadeParticipantes), 2, RoundingMode.HALF_UP
-        );
+        List<Despesa> despesas = despesaRepository.findByGrupo(grupo);
+        List<Pagamento> pagamentos = pagamentoRepository.findByGrupo(grupo);
 
-        Map<Usuario, BigDecimal> saldos = new HashMap<>();
-        for (Usuario usuario : grupo.getParticipantes()) {
-            BigDecimal totalPago = despesas.stream()
-                    .filter(d -> d.getPagoPor().getId().equals(usuario.getId()))
-                    .map(Despesa::getValor)
-                    .reduce(BigDecimal.ZERO, BigDecimal::add);
-            saldos.put(usuario, totalPago.subtract(valorPorPessoa));
-        }
+        Map<Long, BigDecimal> saldos = saldoCalculator.calcularSaldos(participantes, despesas, pagamentos);
 
         List<Map.Entry<Usuario, BigDecimal>> credores = new ArrayList<>();
         List<Map.Entry<Usuario, BigDecimal>> devedores = new ArrayList<>();
-        for (Map.Entry<Usuario, BigDecimal> entry : saldos.entrySet()) {
-            if (entry.getValue().compareTo(BigDecimal.ZERO) > 0) credores.add(entry);
-            if (entry.getValue().compareTo(BigDecimal.ZERO) < 0) devedores.add(entry);
+        for (Usuario usuario : participantes) {
+            BigDecimal saldo = saldos.getOrDefault(usuario.getId(), BigDecimal.ZERO);
+            if (saldo.compareTo(BigDecimal.ZERO) > 0) credores.add(Map.entry(usuario, saldo));
+            if (saldo.compareTo(BigDecimal.ZERO) < 0) devedores.add(Map.entry(usuario, saldo));
         }
 
         credores.sort(Comparator.comparing(e -> e.getKey().getId()));
