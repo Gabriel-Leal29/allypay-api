@@ -1,4 +1,6 @@
 package br.com.allypay.dto.login;
 
-public record LoginResponse(String token) {
+import br.com.allypay.dto.usuario.PerfilResponse;
+
+public record LoginResponse(String token, PerfilResponse usuario) {
 }

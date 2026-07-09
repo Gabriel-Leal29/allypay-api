@@ -49,6 +49,26 @@ public class GrupoController {
     }
 
     @Operation(
+            summary = "Detalha um grupo",
+            description = "Retorna um grupo específico (nome, dono e participantes). Exige que o usuário participe do grupo."
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Grupo encontrado",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = GrupoResponse.class))),
+            @ApiResponse(responseCode = "403", description = "Usuário não participa do grupo",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiErrorResponse.class))),
+            @ApiResponse(responseCode = "404", description = "Grupo não encontrado",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiErrorResponse.class)))
+    })
+    @GetMapping("/{grupoId}")
+    public ResponseEntity<GrupoResponse> buscar(
+            @PathVariable Long grupoId,
+            @AuthenticationPrincipal Usuario usuario
+    ) {
+        return ResponseEntity.ok(grupoService.buscarPorId(grupoId, usuario));
+    }
+
+    @Operation(
             summary = "Cria um grupo",
             description = "Cria um novo grupo e adiciona o usuário autenticado como primeiro participante."
     )
@@ -92,11 +112,11 @@ public class GrupoController {
 
     @Operation(
             summary = "Exclui um grupo",
-            description = "Remove o grupo e todas as suas despesas. Exige que o usuário participe do grupo."
+            description = "Remove o grupo e todas as suas despesas e quitações. Apenas o dono (criador) do grupo pode excluí-lo."
     )
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "Grupo excluído", content = @Content),
-            @ApiResponse(responseCode = "403", description = "Usuário não participa do grupo",
+            @ApiResponse(responseCode = "403", description = "Usuário não participa do grupo ou não é o dono",
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiErrorResponse.class))),
             @ApiResponse(responseCode = "404", description = "Grupo não encontrado",
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiErrorResponse.class)))

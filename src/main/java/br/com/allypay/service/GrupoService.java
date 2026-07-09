@@ -7,6 +7,7 @@ import br.com.allypay.dto.divida.DividaResponse;
 import br.com.allypay.dto.grupo.CriacaoGrupoRequest;
 import br.com.allypay.dto.grupo.GrupoResponse;
 import br.com.allypay.dto.usuario.UsuarioResumoResponse;
+import br.com.allypay.exception.AcessoNegadoException;
 import br.com.allypay.exception.RegraNegocioException;
 import br.com.allypay.model.Despesa;
 import br.com.allypay.model.Grupo;
@@ -41,9 +42,15 @@ public class GrupoService {
         );
     }
 
+    public GrupoResponse buscarPorId(Long grupoId, Usuario solicitante) {
+        Grupo grupo = grupoValidator.validarParticipante(grupoId, solicitante);
+        return toResponse(grupo);
+    }
+
     public GrupoResponse criar(CriacaoGrupoRequest request, Usuario usuario) {
         Grupo grupo = Grupo.builder()
                 .nomeGrupo(request.nomeGrupo())
+                .criadoPor(usuario)
                 .build();
 
         grupo.getParticipantes().add(usuario);
@@ -62,6 +69,11 @@ public class GrupoService {
     @Transactional
     public void excluir(Long grupoId, Usuario solicitante) {
         Grupo grupo = grupoValidator.validarParticipante(grupoId, solicitante);
+
+        if (grupo.getCriadoPor() != null
+                && !grupo.getCriadoPor().getId().equals(solicitante.getId())) {
+            throw new AcessoNegadoException("Apenas o dono do grupo pode excluí-lo.");
+        }
 
         pagamentoRepository.deleteByGrupo(grupo);
         despesaRepository.deleteByGrupo(grupo);
@@ -205,6 +217,10 @@ public class GrupoService {
                 .map(u -> new UsuarioResumoResponse(u.getId(), u.getNome()))
                 .toList();
 
-        return new GrupoResponse(grupo.getId(), grupo.getNomeGrupo(), participantes);
+        UsuarioResumoResponse dono = grupo.getCriadoPor() == null
+                ? null
+                : new UsuarioResumoResponse(grupo.getCriadoPor().getId(), grupo.getCriadoPor().getNome());
+
+        return new GrupoResponse(grupo.getId(), grupo.getNomeGrupo(), dono, participantes);
     }
 }
