@@ -1,0 +1,99 @@
+package br.com.allypay.controller;
+
+import br.com.allypay.dto.pagamento.CriacaoPagamentoRequest;
+import br.com.allypay.dto.pagamento.PagamentoResponse;
+import br.com.allypay.exception.ApiErrorResponse;
+import br.com.allypay.model.Usuario;
+import br.com.allypay.service.PagamentoService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.ArraySchema;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+@Tag(name = "Pagamentos", description = "Quitações (acertos) entre participantes de um grupo.")
+@RestController
+@RequestMapping("/grupos/{grupoId}/pagamentos")
+@RequiredArgsConstructor
+public class PagamentoController {
+
+    private final PagamentoService pagamentoService;
+
+    @Operation(
+            summary = "Lista as quitações do grupo",
+            description = "Retorna todos os pagamentos registrados entre participantes do grupo. "
+                    + "Exige que o usuário participe do grupo."
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Lista de quitações",
+                    content = @Content(mediaType = "application/json",
+                            array = @ArraySchema(schema = @Schema(implementation = PagamentoResponse.class)))),
+            @ApiResponse(responseCode = "403", description = "Usuário não participa do grupo",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiErrorResponse.class))),
+            @ApiResponse(responseCode = "404", description = "Grupo não encontrado",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiErrorResponse.class)))
+    })
+    @GetMapping
+    public ResponseEntity<List<PagamentoResponse>> listar(
+            @PathVariable Long grupoId,
+            @AuthenticationPrincipal Usuario usuario
+    ) {
+        return ResponseEntity.ok(pagamentoService.listar(grupoId, usuario));
+    }
+
+    @Operation(
+            summary = "Registra uma quitação",
+            description = "Registra que o usuário autenticado (pagador) pagou um valor a outro participante "
+                    + "(recebedor) para acertar dívidas. A data é opcional (padrão: hoje)."
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "201", description = "Quitação registrada",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = PagamentoResponse.class))),
+            @ApiResponse(responseCode = "400", description = "Dados inválidos, recebedor igual ao pagador ou fora do grupo",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiErrorResponse.class))),
+            @ApiResponse(responseCode = "403", description = "Usuário não participa do grupo",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiErrorResponse.class))),
+            @ApiResponse(responseCode = "404", description = "Grupo ou recebedor não encontrados",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiErrorResponse.class)))
+    })
+    @PostMapping
+    public ResponseEntity<PagamentoResponse> registrar(
+            @PathVariable Long grupoId,
+            @Valid @RequestBody CriacaoPagamentoRequest request,
+            @AuthenticationPrincipal Usuario usuario
+    ) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(pagamentoService.registrar(grupoId, request, usuario));
+    }
+
+    @Operation(
+            summary = "Estorna uma quitação",
+            description = "Remove um pagamento registrado. Apenas quem registrou (o pagador) pode estorná-lo."
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "204", description = "Quitação estornada", content = @Content),
+            @ApiResponse(responseCode = "403", description = "Usuário não participa do grupo ou não registrou a quitação",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiErrorResponse.class))),
+            @ApiResponse(responseCode = "404", description = "Grupo ou quitação não encontrados",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiErrorResponse.class)))
+    })
+    @DeleteMapping("/{pagamentoId}")
+    public ResponseEntity<Void> excluir(
+            @PathVariable Long grupoId,
+            @PathVariable Long pagamentoId,
+            @AuthenticationPrincipal Usuario usuario
+    ) {
+        pagamentoService.excluir(grupoId, pagamentoId, usuario);
+        return ResponseEntity.noContent().build();
+    }
+}
