@@ -4,6 +4,7 @@ import jakarta.persistence.*;
 import lombok.*;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 
 @Entity
 @Table(name = "despesa")
@@ -23,6 +24,13 @@ public class Despesa {
 
     @Column(nullable = false, precision = 10, scale = 2)
     private BigDecimal valor;
+
+    @Column(nullable = false)
+    private LocalDate data;
+
+    @Enumerated(EnumType.STRING)
+    @Column(length = 20)
+    private Categoria categoria;
 
     @ManyToOne
     @JoinColumn(name = "grupo_id", nullable = false)
