@@ -1,0 +1,105 @@
+package br.com.allypay.service;
+
+import br.com.allypay.dto.despesa.CriacaoDespesaRequest;
+import br.com.allypay.dto.despesa.DespesaResponse;
+import br.com.allypay.dto.usuario.UsuarioResumoResponse;
+import br.com.allypay.exception.AcessoNegadoException;
+import br.com.allypay.exception.RecursoNaoEncontradoException;
+import br.com.allypay.model.Despesa;
+import br.com.allypay.model.Grupo;
+import br.com.allypay.model.Usuario;
+import br.com.allypay.repository.DespesaRepository;
+import br.com.allypay.validation.GrupoValidator;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+
+import java.util.List;
+
+@Service
+@RequiredArgsConstructor
+public class DespesaService {
+
+    private final DespesaRepository despesaRepository;
+    private final GrupoValidator grupoValidator;
+
+    public DespesaResponse criar(
+            Long grupoId,
+            CriacaoDespesaRequest request,
+            Usuario usuario
+    ) {
+        Grupo grupo = grupoValidator.validarParticipante(grupoId, usuario);
+
+        Despesa despesa = Despesa.builder()
+                .descricao(request.descricao())
+                .valor(request.valor())
+                .grupo(grupo)
+                .pagoPor(usuario)
+                .build();
+
+        return toResponse(despesaRepository.save(despesa));
+    }
+
+    public List<DespesaResponse> listar(Long grupoId, Usuario usuario) {
+        Grupo grupo = grupoValidator.validarParticipante(grupoId, usuario);
+
+        return despesaRepository.findByGrupo(grupo)
+                .stream()
+                .map(this::toResponse)
+                .toList();
+    }
+
+    public DespesaResponse editar(
+            Long grupoId,
+            Long despesaId,
+            CriacaoDespesaRequest request,
+            Usuario usuario
+    ) {
+        Grupo grupo = grupoValidator.validarParticipante(grupoId, usuario);
+        Despesa despesa = buscarDespesaDoGrupo(despesaId, grupo);
+        validarAutor(despesa, usuario);
+
+        despesa.setDescricao(request.descricao());
+        despesa.setValor(request.valor());
+
+        return toResponse(despesaRepository.save(despesa));
+    }
+
+    public void excluir(Long grupoId, Long despesaId, Usuario usuario) {
+        Grupo grupo = grupoValidator.validarParticipante(grupoId, usuario);
+        Despesa despesa = buscarDespesaDoGrupo(despesaId, grupo);
+        validarAutor(despesa, usuario);
+
+        despesaRepository.delete(despesa);
+    }
+
+    private Despesa buscarDespesaDoGrupo(Long despesaId, Grupo grupo) {
+        Despesa despesa = despesaRepository.findById(despesaId)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Despesa não encontrada."));
+
+        if (!despesa.getGrupo().getId().equals(grupo.getId())) {
+            throw new RecursoNaoEncontradoException("Despesa não encontrada neste grupo.");
+        }
+
+        return despesa;
+    }
+
+    private void validarAutor(Despesa despesa, Usuario usuario) {
+        if (!despesa.getPagoPor().getId().equals(usuario.getId())) {
+            throw new AcessoNegadoException("Apenas quem pagou a despesa pode alterá-la.");
+        }
+    }
+
+    private DespesaResponse toResponse(Despesa despesa) {
+        return new DespesaResponse(
+                despesa.getId(),
+                despesa.getDescricao(),
+                despesa.getValor(),
+                despesa.getGrupo().getId(),
+                despesa.getGrupo().getNomeGrupo(),
+                new UsuarioResumoResponse(
+                        despesa.getPagoPor().getId(),
+                        despesa.getPagoPor().getNome()
+                )
+        );
+    }
+}
