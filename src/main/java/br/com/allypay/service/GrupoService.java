@@ -60,6 +60,7 @@ public class GrupoService {
 
     public GrupoResponse editar(Long grupoId, CriacaoGrupoRequest request, Usuario solicitante) {
         Grupo grupo = grupoValidator.validarParticipante(grupoId, solicitante);
+        exigirDono(grupo, solicitante, "editar o grupo");
 
         grupo.setNomeGrupo(request.nomeGrupo());
 
@@ -69,11 +70,7 @@ public class GrupoService {
     @Transactional
     public void excluir(Long grupoId, Usuario solicitante) {
         Grupo grupo = grupoValidator.validarParticipante(grupoId, solicitante);
-
-        if (grupo.getCriadoPor() != null
-                && !grupo.getCriadoPor().getId().equals(solicitante.getId())) {
-            throw new AcessoNegadoException("Apenas o dono do grupo pode excluí-lo.");
-        }
+        exigirDono(grupo, solicitante, "excluí-lo");
 
         pagamentoRepository.deleteByGrupo(grupo);
         despesaRepository.deleteByGrupo(grupo);
@@ -82,6 +79,7 @@ public class GrupoService {
 
     public GrupoResponse adicionarParticipante(Long grupoId, String email, Usuario solicitante) {
         Grupo grupo = grupoValidator.validarParticipante(grupoId, solicitante);
+        exigirDono(grupo, solicitante, "adicionar participantes");
 
         Usuario novoParticipante = usuarioValidator.buscarPorEmail(email);
 
@@ -101,6 +99,23 @@ public class GrupoService {
                 .anyMatch(u -> u.getId().equals(alvo.getId()));
         if (!pertence) {
             throw new RegraNegocioException("Usuário não faz parte deste grupo.");
+        }
+
+        boolean legado = grupo.getCriadoPor() == null;
+        boolean removendoSiMesmo = alvo.getId().equals(solicitante.getId());
+        boolean solicitanteEhDono = !legado
+                && grupo.getCriadoPor().getId().equals(solicitante.getId());
+
+        // O dono remove qualquer participante; um membro só pode remover a si mesmo (sair do grupo).
+        if (!legado && !solicitanteEhDono && !removendoSiMesmo) {
+            throw new AcessoNegadoException(
+                    "Apenas o dono do grupo pode remover outros participantes.");
+        }
+
+        // O dono não pode sair do próprio grupo — deve excluí-lo.
+        if (!legado && grupo.getCriadoPor().getId().equals(alvo.getId())) {
+            throw new RegraNegocioException(
+                    "O dono não pode sair do grupo. Exclua o grupo para encerrá-lo.");
         }
 
         if (despesaRepository.existsByGrupoAndPagoPor(grupo, alvo)) {
@@ -209,6 +224,14 @@ public class GrupoService {
             if (credores.get(j).getValue().compareTo(BigDecimal.ZERO) == 0) j++;
         }
         return resultado;
+    }
+
+    private void exigirDono(Grupo grupo, Usuario solicitante, String acao) {
+        // Grupos legados (criados antes do campo "dono") não têm criadoPor: mantém aberto a qualquer participante.
+        if (grupo.getCriadoPor() != null
+                && !grupo.getCriadoPor().getId().equals(solicitante.getId())) {
+            throw new AcessoNegadoException("Apenas o dono do grupo pode " + acao + ".");
+        }
     }
 
     private GrupoResponse toResponse(Grupo grupo) {

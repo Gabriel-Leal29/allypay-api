@@ -89,7 +89,7 @@ public class GrupoController {
 
     @Operation(
             summary = "Edita um grupo",
-            description = "Atualiza o nome do grupo. Exige que o usuário participe do grupo."
+            description = "Atualiza o nome do grupo. Apenas o dono (criador) do grupo pode editar."
     )
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Grupo atualizado",
@@ -133,7 +133,7 @@ public class GrupoController {
     @Operation(
             summary = "Adiciona um participante ao grupo",
             description = "Adiciona ao grupo o usuário identificado pelo e-mail informado. "
-                    + "Exige que o solicitante participe do grupo."
+                    + "Apenas o dono (criador) do grupo pode adicionar participantes."
     )
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Participante adicionado",
@@ -157,8 +157,8 @@ public class GrupoController {
 
     @Operation(
             summary = "Remove um participante do grupo",
-            description = "Remove do grupo o participante informado. Não é permitido remover quem possui "
-                    + "despesas registradas no grupo."
+            description = "O dono remove qualquer participante; um membro pode remover a si mesmo (sair do grupo). "
+                    + "Não é permitido remover quem possui despesas/pagamentos no grupo, nem o próprio dono."
     )
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Participante removido",
