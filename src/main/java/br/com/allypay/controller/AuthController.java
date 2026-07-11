@@ -2,6 +2,7 @@ package br.com.allypay.controller;
 
 import br.com.allypay.dto.login.LoginRequest;
 import br.com.allypay.dto.login.LoginResponse;
+import br.com.allypay.dto.login.RefreshRequest;
 import br.com.allypay.dto.login.RegisterRequest;
 import br.com.allypay.exception.ApiErrorResponse;
 import br.com.allypay.service.AuthService;
@@ -27,7 +28,8 @@ public class AuthController {
 
     @Operation(
             summary = "Autentica um usuário",
-            description = "Valida e-mail e senha e devolve um token JWT para ser usado nos demais endpoints."
+            description = "Valida e-mail e senha e devolve o token de acesso (JWT, curta duração), "
+                    + "um refresh token (longa duração, para renovar a sessão) e os dados do usuário."
     )
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Login bem-sucedido",
@@ -57,6 +59,37 @@ public class AuthController {
     public ResponseEntity<Void> register(@Valid @RequestBody RegisterRequest request) {
         authService.register(request);
         return ResponseEntity.status(HttpStatus.CREATED).build();
+    }
+
+    @Operation(
+            summary = "Renova a sessão",
+            description = "Troca um refresh token válido por um novo token de acesso e um novo refresh token "
+                    + "(o token usado é revogado — rotação). Use quando o token de acesso expirar (401)."
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Sessão renovada",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = LoginResponse.class))),
+            @ApiResponse(responseCode = "401", description = "Refresh token inválido, expirado ou revogado",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiErrorResponse.class)))
+    })
+    @SecurityRequirements
+    @PostMapping("/refresh")
+    public ResponseEntity<LoginResponse> refresh(@Valid @RequestBody RefreshRequest request) {
+        return ResponseEntity.ok(authService.refresh(request));
+    }
+
+    @Operation(
+            summary = "Encerra a sessão (logout)",
+            description = "Revoga o refresh token informado. Idempotente: revogar uma sessão já encerrada também retorna 204."
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "204", description = "Sessão encerrada", content = @Content)
+    })
+    @SecurityRequirements
+    @PostMapping("/logout")
+    public ResponseEntity<Void> logout(@Valid @RequestBody RefreshRequest request) {
+        authService.logout(request);
+        return ResponseEntity.noContent().build();
     }
 
 }
