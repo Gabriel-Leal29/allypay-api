@@ -67,9 +67,9 @@ public class AuthService {
         usuarioValidator.validarEmailDisponivel(request.email());
 
         Usuario user = Usuario.builder()
-                .nome(request.name())
+                .nome(request.nome())
                 .email(request.email())
-                .senha(passwordEncoder.encode(request.password()))
+                .senha(passwordEncoder.encode(request.senha()))
                 .build();
 
         usuarioRepository.save(user);
