@@ -9,8 +9,12 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 
 public interface PagamentoRepository extends JpaRepository<Pagamento, Long> {
+
+    Optional<Pagamento> findByPagadorIdAndChaveIdempotencia(Long pagadorId, String chaveIdempotencia);
+
     List<Pagamento> findByGrupo(Grupo grupo);
 
     Page<Pagamento> findByGrupo(Grupo grupo, Pageable pageable);

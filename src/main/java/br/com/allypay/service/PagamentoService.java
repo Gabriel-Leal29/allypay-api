@@ -1,5 +1,6 @@
 package br.com.allypay.service;
 
+import br.com.allypay.dto.common.IdempotentResult;
 import br.com.allypay.dto.common.PaginatedResponse;
 import br.com.allypay.dto.pagamento.CriacaoPagamentoRequest;
 import br.com.allypay.dto.pagamento.PagamentoResponse;
@@ -14,10 +15,12 @@ import br.com.allypay.repository.PagamentoRepository;
 import br.com.allypay.validation.GrupoValidator;
 import br.com.allypay.validation.UsuarioValidator;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
+import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
@@ -27,12 +30,22 @@ public class PagamentoService {
     private final GrupoValidator grupoValidator;
     private final UsuarioValidator usuarioValidator;
 
-    public PagamentoResponse registrar(
+    public IdempotentResult<PagamentoResponse> registrar(
             Long grupoId,
             CriacaoPagamentoRequest request,
-            Usuario pagador
+            Usuario pagador,
+            String chaveIdempotencia
     ) {
         Grupo grupo = grupoValidator.validarParticipante(grupoId, pagador);
+
+        boolean comChave = chaveIdempotencia != null && !chaveIdempotencia.isBlank();
+        if (comChave) {
+            Optional<Pagamento> existente = pagamentoRepository
+                    .findByPagadorIdAndChaveIdempotencia(pagador.getId(), chaveIdempotencia);
+            if (existente.isPresent()) {
+                return IdempotentResult.existing(toResponse(existente.get()));
+            }
+        }
 
         if (request.recebedorId().equals(pagador.getId())) {
             throw new RegraNegocioException("O pagador e o recebedor não podem ser a mesma pessoa.");
@@ -52,9 +65,20 @@ public class PagamentoService {
                 .grupo(grupo)
                 .pagador(pagador)
                 .recebedor(recebedor)
+                .chaveIdempotencia(comChave ? chaveIdempotencia : null)
                 .build();
 
-        return toResponse(pagamentoRepository.save(pagamento));
+        try {
+            return IdempotentResult.created(toResponse(pagamentoRepository.save(pagamento)));
+        } catch (DataIntegrityViolationException e) {
+            if (comChave) {
+                return pagamentoRepository
+                        .findByPagadorIdAndChaveIdempotencia(pagador.getId(), chaveIdempotencia)
+                        .map(p -> IdempotentResult.existing(toResponse(p)))
+                        .orElseThrow(() -> e);
+            }
+            throw e;
+        }
     }
 
     public PaginatedResponse<PagamentoResponse> listar(Long grupoId, Usuario usuario, Pageable pageable) {
