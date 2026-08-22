@@ -7,7 +7,13 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 
 @Entity
-@Table(name = "pagamento")
+@Table(
+        name = "pagamento",
+        uniqueConstraints = @UniqueConstraint(
+                name = "uk_pagamento_idempotencia",
+                columnNames = {"pagador_id", "chave_idempotencia"}
+        )
+)
 @Getter
 @Setter
 @NoArgsConstructor
@@ -36,4 +42,7 @@ public class Pagamento {
     @ManyToOne
     @JoinColumn(name = "recebedor_id", nullable = false)
     private Usuario recebedor;
+
+    @Column(name = "chave_idempotencia", length = 36)
+    private String chaveIdempotencia;
 }

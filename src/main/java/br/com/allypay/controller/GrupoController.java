@@ -1,5 +1,6 @@
 package br.com.allypay.controller;
 
+import br.com.allypay.dto.common.IdempotentResult;
 import br.com.allypay.dto.common.PaginatedResponse;
 import br.com.allypay.dto.despesa.ResumoGrupoResponse;
 import br.com.allypay.dto.divida.DividaResponse;
@@ -10,6 +11,8 @@ import br.com.allypay.exception.ApiErrorResponse;
 import br.com.allypay.model.Usuario;
 import br.com.allypay.service.GrupoService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.enums.ParameterIn;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -75,16 +78,24 @@ public class GrupoController {
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "Grupo criado",
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = GrupoResponse.class))),
+            @ApiResponse(responseCode = "200", description = "Reenvio idempotente: o grupo com essa Idempotency-Key já existia; devolve o original",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = GrupoResponse.class))),
             @ApiResponse(responseCode = "400", description = "Dados inválidos",
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiErrorResponse.class)))
     })
     @PostMapping
     public ResponseEntity<GrupoResponse> criarGrupo(
             @Valid @RequestBody CriacaoGrupoRequest request,
+            @Parameter(in = ParameterIn.HEADER, name = "Idempotency-Key",
+                    description = "UUID v4 opcional. Reenvio com a mesma chave (pelo mesmo usuário) não cria de novo: devolve o grupo original com status 200.")
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @AuthenticationPrincipal Usuario usuario
     ) {
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(grupoService.criar(request, usuario));
+        IdempotentResult<GrupoResponse> resultado =
+                grupoService.criar(request, usuario, idempotencyKey);
+        return ResponseEntity
+                .status(resultado.created() ? HttpStatus.CREATED : HttpStatus.OK)
+                .body(resultado.body());
     }
 
     @Operation(

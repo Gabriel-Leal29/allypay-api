@@ -1,5 +1,6 @@
 package br.com.allypay.service;
 
+import br.com.allypay.dto.common.IdempotentResult;
 import br.com.allypay.dto.common.PaginatedResponse;
 import br.com.allypay.dto.despesa.ParticipanteResumoResponse;
 import br.com.allypay.dto.despesa.ResumoGrupoResponse;
@@ -19,6 +20,7 @@ import br.com.allypay.repository.PagamentoRepository;
 import br.com.allypay.validation.GrupoValidator;
 import br.com.allypay.validation.UsuarioValidator;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -47,15 +49,39 @@ public class GrupoService {
         return toResponse(grupo);
     }
 
-    public GrupoResponse criar(CriacaoGrupoRequest request, Usuario usuario) {
+    public IdempotentResult<GrupoResponse> criar(
+            CriacaoGrupoRequest request,
+            Usuario usuario,
+            String chaveIdempotencia
+    ) {
+        boolean comChave = chaveIdempotencia != null && !chaveIdempotencia.isBlank();
+        if (comChave) {
+            Optional<Grupo> existente = grupoRepository
+                    .findByCriadoPorIdAndChaveIdempotencia(usuario.getId(), chaveIdempotencia);
+            if (existente.isPresent()) {
+                return IdempotentResult.existing(toResponse(existente.get()));
+            }
+        }
+
         Grupo grupo = Grupo.builder()
                 .nomeGrupo(request.nomeGrupo())
                 .criadoPor(usuario)
+                .chaveIdempotencia(comChave ? chaveIdempotencia : null)
                 .build();
 
         grupo.getParticipantes().add(usuario);
 
-        return toResponse(grupoRepository.save(grupo));
+        try {
+            return IdempotentResult.created(toResponse(grupoRepository.save(grupo)));
+        } catch (DataIntegrityViolationException e) {
+            if (comChave) {
+                return grupoRepository
+                        .findByCriadoPorIdAndChaveIdempotencia(usuario.getId(), chaveIdempotencia)
+                        .map(g -> IdempotentResult.existing(toResponse(g)))
+                        .orElseThrow(() -> e);
+            }
+            throw e;
+        }
     }
 
     public GrupoResponse editar(Long grupoId, CriacaoGrupoRequest request, Usuario solicitante) {
