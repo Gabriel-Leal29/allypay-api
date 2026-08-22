@@ -8,6 +8,7 @@ import br.com.allypay.model.Grupo;
 import br.com.allypay.model.Usuario;
 import br.com.allypay.repository.DespesaRepository;
 import br.com.allypay.repository.GrupoRepository;
+import br.com.allypay.repository.PagamentoRepository;
 import br.com.allypay.validation.GrupoValidator;
 import br.com.allypay.validation.UsuarioValidator;
 import org.junit.jupiter.api.BeforeEach;
@@ -16,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
@@ -38,6 +40,10 @@ class GrupoServiceTest {
     private GrupoRepository grupoRepository;
     @Mock
     private DespesaRepository despesaRepository;
+    @Mock
+    private PagamentoRepository pagamentoRepository;
+    @Spy
+    private SaldoCalculator saldoCalculator = new SaldoCalculator();
 
     @InjectMocks
     private GrupoService grupoService;
@@ -73,6 +79,7 @@ class GrupoServiceTest {
         when(grupoValidator.validarParticipante(anyLong(), any())).thenReturn(grupo);
         when(despesaRepository.findByGrupo(grupo))
                 .thenReturn(List.of(despesa(ana, "90.00")));
+        when(pagamentoRepository.findByGrupo(grupo)).thenReturn(List.of());
 
         List<DividaResponse> dividas = grupoService.calcularDividas(10L, ana);
 
@@ -94,6 +101,7 @@ class GrupoServiceTest {
     void calcularDividas_semDespesas_retornaListaVazia() {
         when(grupoValidator.validarParticipante(anyLong(), any())).thenReturn(grupo);
         when(despesaRepository.findByGrupo(grupo)).thenReturn(List.of());
+        when(pagamentoRepository.findByGrupo(grupo)).thenReturn(List.of());
 
         assertTrue(grupoService.calcularDividas(10L, ana).isEmpty());
     }
@@ -107,6 +115,7 @@ class GrupoServiceTest {
                 despesa(ana, "60.00"),
                 despesa(bruno, "30.00")
         ));
+        when(pagamentoRepository.findByGrupo(grupo)).thenReturn(List.of());
 
         ResumoGrupoResponse resumo = grupoService.obterResumo(10L, ana);
 

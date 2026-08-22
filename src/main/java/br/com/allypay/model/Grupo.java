@@ -8,7 +8,13 @@ import java.util.ArrayList;
 import java.util.List;
 
 @Entity
-@Table(name = "grupo")
+@Table(
+        name = "grupo",
+        uniqueConstraints = @UniqueConstraint(
+                name = "uk_grupo_idempotencia",
+                columnNames = {"criado_por_id", "chave_idempotencia"}
+        )
+)
 @Setter
 @Getter
 @AllArgsConstructor
@@ -26,6 +32,9 @@ public class Grupo {
     @ManyToOne
     @JoinColumn(name = "criado_por_id")
     private Usuario criadoPor;
+
+    @Column(name = "chave_idempotencia", length = 36)
+    private String chaveIdempotencia;
 
     @Builder.Default
     @ManyToMany

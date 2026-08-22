@@ -1,5 +1,6 @@
 package br.com.allypay.controller;
 
+import br.com.allypay.dto.common.IdempotentResult;
 import br.com.allypay.dto.common.PaginatedResponse;
 import br.com.allypay.dto.despesa.CriacaoDespesaRequest;
 import br.com.allypay.dto.despesa.DespesaResponse;
@@ -7,6 +8,8 @@ import br.com.allypay.exception.ApiErrorResponse;
 import br.com.allypay.model.Usuario;
 import br.com.allypay.service.DespesaService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.enums.ParameterIn;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -60,6 +63,8 @@ public class DespesaController {
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "Despesa criada",
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = DespesaResponse.class))),
+            @ApiResponse(responseCode = "200", description = "Reenvio idempotente: a despesa com essa Idempotency-Key já existia; devolve a original",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = DespesaResponse.class))),
             @ApiResponse(responseCode = "400", description = "Dados inválidos",
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiErrorResponse.class))),
             @ApiResponse(responseCode = "403", description = "Usuário não participa do grupo",
@@ -71,10 +76,16 @@ public class DespesaController {
     public ResponseEntity<DespesaResponse> criar(
             @PathVariable Long grupoId,
             @Valid @RequestBody CriacaoDespesaRequest request,
+            @Parameter(in = ParameterIn.HEADER, name = "Idempotency-Key",
+                    description = "UUID v4 opcional. Reenvio com a mesma chave (pelo mesmo usuário) não cria de novo: devolve a despesa original com status 200.")
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @AuthenticationPrincipal Usuario usuario
     ) {
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(despesaService.criar(grupoId, request, usuario));
+        IdempotentResult<DespesaResponse> resultado =
+                despesaService.criar(grupoId, request, usuario, idempotencyKey);
+        return ResponseEntity
+                .status(resultado.created() ? HttpStatus.CREATED : HttpStatus.OK)
+                .body(resultado.body());
     }
 
     @Operation(
