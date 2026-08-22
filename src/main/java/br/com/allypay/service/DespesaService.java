@@ -1,5 +1,6 @@
 package br.com.allypay.service;
 
+import br.com.allypay.dto.common.IdempotentResult;
 import br.com.allypay.dto.common.PaginatedResponse;
 import br.com.allypay.dto.despesa.CriacaoDespesaRequest;
 import br.com.allypay.dto.despesa.DespesaResponse;
@@ -12,10 +13,12 @@ import br.com.allypay.model.Usuario;
 import br.com.allypay.repository.DespesaRepository;
 import br.com.allypay.validation.GrupoValidator;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
+import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
@@ -24,12 +27,22 @@ public class DespesaService {
     private final DespesaRepository despesaRepository;
     private final GrupoValidator grupoValidator;
 
-    public DespesaResponse criar(
+    public IdempotentResult<DespesaResponse> criar(
             Long grupoId,
             CriacaoDespesaRequest request,
-            Usuario usuario
+            Usuario usuario,
+            String chaveIdempotencia
     ) {
         Grupo grupo = grupoValidator.validarParticipante(grupoId, usuario);
+
+        boolean comChave = chaveIdempotencia != null && !chaveIdempotencia.isBlank();
+        if (comChave) {
+            Optional<Despesa> existente = despesaRepository
+                    .findByPagoPorIdAndChaveIdempotencia(usuario.getId(), chaveIdempotencia);
+            if (existente.isPresent()) {
+                return IdempotentResult.existing(toResponse(existente.get()));
+            }
+        }
 
         Despesa despesa = Despesa.builder()
                 .descricao(request.descricao())
@@ -38,9 +51,20 @@ public class DespesaService {
                 .categoria(request.categoria())
                 .grupo(grupo)
                 .pagoPor(usuario)
+                .chaveIdempotencia(comChave ? chaveIdempotencia : null)
                 .build();
 
-        return toResponse(despesaRepository.save(despesa));
+        try {
+            return IdempotentResult.created(toResponse(despesaRepository.save(despesa)));
+        } catch (DataIntegrityViolationException e) {
+            if (comChave) {
+                return despesaRepository
+                        .findByPagoPorIdAndChaveIdempotencia(usuario.getId(), chaveIdempotencia)
+                        .map(d -> IdempotentResult.existing(toResponse(d)))
+                        .orElseThrow(() -> e);
+            }
+            throw e;
+        }
     }
 
     public PaginatedResponse<DespesaResponse> listar(Long grupoId, Usuario usuario, Pageable pageable) {
