@@ -32,7 +32,7 @@ public class DashboardController {
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Resumo agregado do usuário",
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = DashboardResponse.class))),
-            @ApiResponse(responseCode = "403", description = "Token ausente ou inválido", content = @Content)
+            @ApiResponse(responseCode = "401", description = "Token ausente ou inválido", content = @Content)
     })
     @GetMapping
     public ResponseEntity<DashboardResponse> obter(@AuthenticationPrincipal Usuario usuario) {
