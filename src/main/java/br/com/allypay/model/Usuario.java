@@ -32,4 +32,7 @@ public class Usuario {
     @JsonIgnore
     @ManyToMany(mappedBy = "participantes")
     private List<Grupo> grupos = new ArrayList<>();
+
+    @Column(name = "foto_chave", length = 200)
+    private String fotoChave;
 }
