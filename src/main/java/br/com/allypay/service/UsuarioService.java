@@ -7,9 +7,12 @@ import br.com.allypay.exception.RegraNegocioException;
 import br.com.allypay.model.Usuario;
 import br.com.allypay.repository.UsuarioRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Duration;
 
 @Service
 @RequiredArgsConstructor
@@ -18,6 +21,10 @@ public class UsuarioService {
     private final UsuarioRepository usuarioRepository;
     private final PasswordEncoder passwordEncoder;
     private final RefreshTokenService refreshTokenService;
+    private final S3Service s3Service;
+
+    @Value("${app.aws.foto.url-validade-minutos:60}")
+    private long urlValidadeMinutos;
 
     public PerfilResponse perfil(Usuario usuario) {
         return toResponse(usuario);
@@ -45,10 +52,17 @@ public class UsuarioService {
     }
 
     private PerfilResponse toResponse(Usuario usuario) {
+        String fotoUrl = null;
+        if (usuario.getFotoChave() != null && s3Service.estaConfigurado()) {
+            fotoUrl = s3Service.gerarUrlLeitura(
+                    usuario.getFotoChave(), Duration.ofMinutes(urlValidadeMinutos));
+        }
+
         return new PerfilResponse(
                 usuario.getId(),
                 usuario.getNome(),
-                usuario.getEmail()
+                usuario.getEmail(),
+                fotoUrl
         );
     }
 }
