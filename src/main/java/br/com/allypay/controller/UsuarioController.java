@@ -14,13 +14,18 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 @Tag(name = "Usuário", description = "Dados do usuário autenticado.")
 @RestController
@@ -80,6 +85,40 @@ public class UsuarioController {
             @AuthenticationPrincipal Usuario usuario
     ) {
         usuarioService.alterarSenha(usuario, request);
+        return ResponseEntity.noContent().build();
+    }
+
+    @Operation(
+            summary = "Atualiza a foto de perfil",
+            description = "Recebe uma imagem (JPEG ou PNG) via multipart no campo 'foto'. A imagem é "
+                    + "redimensionada para 256x256 no servidor e armazenada no S3. Devolve o perfil com a nova fotoUrl."
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Foto atualizada",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = PerfilResponse.class))),
+            @ApiResponse(responseCode = "400", description = "Arquivo ausente, formato inválido, muito grande ou armazenamento indisponível",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiErrorResponse.class))),
+            @ApiResponse(responseCode = "401", description = "Token ausente ou inválido", content = @Content)
+    })
+    @PostMapping(value = "/foto", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<PerfilResponse> atualizarFoto(
+            @RequestParam("foto") MultipartFile foto,
+            @AuthenticationPrincipal Usuario usuario
+    ) {
+        return ResponseEntity.ok(usuarioService.atualizarFoto(usuario, foto));
+    }
+
+    @Operation(
+            summary = "Remove a foto de perfil",
+            description = "Remove a foto do S3 e limpa a referência no usuário. Idempotente: remover quando não há foto também retorna 204."
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "204", description = "Foto removida (ou já não existia)", content = @Content),
+            @ApiResponse(responseCode = "401", description = "Token ausente ou inválido", content = @Content)
+    })
+    @DeleteMapping("/foto")
+    public ResponseEntity<Void> removerFoto(@AuthenticationPrincipal Usuario usuario) {
+        usuarioService.removerFoto(usuario);
         return ResponseEntity.noContent().build();
     }
 }
