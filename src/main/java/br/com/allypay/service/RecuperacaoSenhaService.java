@@ -38,7 +38,9 @@ public class RecuperacaoSenhaService {
     @Transactional
     public void solicitar(String email) {
         Optional<Usuario> usuarioOpt = usuarioRepository.findByEmail(email);
+
         if (usuarioOpt.isEmpty()) {
+            // n  achar o usuário so retorna, nao mostra q n existe no sistema
             return;
         }
         Usuario usuario = usuarioOpt.get();
