@@ -1,11 +1,14 @@
 package br.com.allypay.controller;
 
+import br.com.allypay.dto.login.EsqueciSenhaRequest;
 import br.com.allypay.dto.login.LoginRequest;
 import br.com.allypay.dto.login.LoginResponse;
+import br.com.allypay.dto.login.RedefinirSenhaRequest;
 import br.com.allypay.dto.login.RefreshRequest;
 import br.com.allypay.dto.login.RegisterRequest;
 import br.com.allypay.exception.ApiErrorResponse;
 import br.com.allypay.service.AuthService;
+import br.com.allypay.service.RecuperacaoSenhaService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -25,6 +28,7 @@ import org.springframework.web.bind.annotation.*;
 @RequiredArgsConstructor
 public class AuthController {
     private final AuthService authService;
+    private final RecuperacaoSenhaService recuperacaoSenhaService;
 
     @Operation(
             summary = "Autentica um usuário",
@@ -89,6 +93,40 @@ public class AuthController {
     @PostMapping("/logout")
     public ResponseEntity<Void> logout(@Valid @RequestBody RefreshRequest request) {
         authService.logout(request);
+        return ResponseEntity.noContent().build();
+    }
+
+    @Operation(
+            summary = "Solicita a recuperação de senha",
+            description = "Envia um código de 6 dígitos ao e-mail informado, se houver conta com ele. "
+                    + "Responde sempre 204 — não revela se o e-mail existe."
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "204", description = "Se o e-mail existir, um código foi enviado", content = @Content),
+            @ApiResponse(responseCode = "400", description = "E-mail inválido",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiErrorResponse.class)))
+    })
+    @SecurityRequirements
+    @PostMapping("/esqueci-senha")
+    public ResponseEntity<Void> esqueciSenha(@Valid @RequestBody EsqueciSenhaRequest request) {
+        recuperacaoSenhaService.solicitar(request.email());
+        return ResponseEntity.noContent().build();
+    }
+
+    @Operation(
+            summary = "Redefine a senha com o código",
+            description = "Valida o código recebido por e-mail e define a nova senha. "
+                    + "Ao concluir, todas as sessões do usuário são revogadas."
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "204", description = "Senha redefinida", content = @Content),
+            @ApiResponse(responseCode = "400", description = "Código inválido/expirado ou dados inválidos",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiErrorResponse.class)))
+    })
+    @SecurityRequirements
+    @PostMapping("/redefinir-senha")
+    public ResponseEntity<Void> redefinirSenha(@Valid @RequestBody RedefinirSenhaRequest request) {
+        recuperacaoSenhaService.redefinir(request.email(), request.codigo(), request.senhaNova());
         return ResponseEntity.noContent().build();
     }
 
