@@ -32,6 +32,7 @@ public class RecuperacaoSenhaService {
     private final EmailService emailService;
     private final PasswordEncoder passwordEncoder;
     private final RefreshTokenService refreshTokenService;
+    private final TentativaRecuperacaoService tentativaService;
 
     private final SecureRandom secureRandom = new SecureRandom();
 
@@ -71,18 +72,16 @@ public class RecuperacaoSenhaService {
                 .orElseThrow(() -> new RegraNegocioException("Código inválido ou expirado."));
 
         if (codigo.getExpiraEm().isBefore(Instant.now())) {
-            codigoRepository.delete(codigo);
             throw new RegraNegocioException("Código inválido ou expirado.");
         }
 
         if (codigo.getTentativas() >= MAX_TENTATIVAS) {
-            codigoRepository.delete(codigo);
             throw new RegraNegocioException("Muitas tentativas. Solicite um novo código.");
         }
 
         if (!codigo.getCodigoHash().equals(hash(codigoInformado))) {
-            codigo.setTentativas(codigo.getTentativas() + 1);
-            codigoRepository.save(codigo);
+            // Conta a tentativa numa transação separada, para persistir mesmo com o rollback do throw.
+            tentativaService.registrarFalha(codigo.getId());
             throw new RegraNegocioException("Código inválido ou expirado.");
         }
 
