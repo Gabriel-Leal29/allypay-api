@@ -1,7 +1,7 @@
 package br.com.allypay.model;
 
 public enum StatusPagamento {
-    PENDENTE,
+    AGUARDANDO_CONFIRMACAO,
     CONFIRMADO,
     REJEITADO
 }

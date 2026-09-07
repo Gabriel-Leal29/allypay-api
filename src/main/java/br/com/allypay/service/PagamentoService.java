@@ -63,7 +63,7 @@ public class PagamentoService {
         Pagamento pagamento = Pagamento.builder()
                 .valor(request.valor())
                 .data(request.data() != null ? request.data() : LocalDate.now())
-                .status(StatusPagamento.PENDENTE)
+                .status(StatusPagamento.AGUARDANDO_CONFIRMACAO)
                 .grupo(grupo)
                 .pagador(pagador)
                 .recebedor(recebedor)
@@ -133,7 +133,7 @@ public class PagamentoService {
         }
 
         // Só dá para transicionar a partir de PENDENTE.
-        if (atual != StatusPagamento.PENDENTE) {
+        if (atual != StatusPagamento.AGUARDANDO_CONFIRMACAO) {
             String estado = atual == StatusPagamento.CONFIRMADO ? "confirmado" : "rejeitado";
             throw new RegraNegocioException(
                     "O pagamento já foi " + estado + " e não pode mais mudar de status.");
