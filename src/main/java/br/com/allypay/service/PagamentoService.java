@@ -10,6 +10,7 @@ import br.com.allypay.exception.RecursoNaoEncontradoException;
 import br.com.allypay.exception.RegraNegocioException;
 import br.com.allypay.model.Grupo;
 import br.com.allypay.model.Pagamento;
+import br.com.allypay.model.StatusPagamento;
 import br.com.allypay.model.Usuario;
 import br.com.allypay.repository.PagamentoRepository;
 import br.com.allypay.validation.GrupoValidator;
@@ -62,6 +63,7 @@ public class PagamentoService {
         Pagamento pagamento = Pagamento.builder()
                 .valor(request.valor())
                 .data(request.data() != null ? request.data() : LocalDate.now())
+                .status(StatusPagamento.PENDENTE)
                 .grupo(grupo)
                 .pagador(pagador)
                 .recebedor(recebedor)
@@ -125,7 +127,8 @@ public class PagamentoService {
                 new UsuarioResumoResponse(
                         pagamento.getRecebedor().getId(),
                         pagamento.getRecebedor().getNome()
-                )
+                ),
+                pagamento.getStatus()
         );
     }
 }
