@@ -99,7 +99,48 @@ public class PagamentoService {
             throw new AcessoNegadoException("Apenas quem registrou o pagamento pode estorná-lo.");
         }
 
+        if (pagamento.getStatus() == StatusPagamento.CONFIRMADO) {
+            throw new RegraNegocioException("Não é possível estornar um pagamento já confirmado.");
+        }
+
         pagamentoRepository.delete(pagamento);
+    }
+
+    public PagamentoResponse confirmarPagamento(Long grupoId, Long pagamentoId, Usuario usuario) {
+        return alterarStatusPeloRecebedor(grupoId, pagamentoId, usuario, StatusPagamento.CONFIRMADO);
+    }
+
+    public PagamentoResponse rejeitarPagamento(Long grupoId, Long pagamentoId, Usuario usuario) {
+        return alterarStatusPeloRecebedor(grupoId, pagamentoId, usuario, StatusPagamento.REJEITADO);
+    }
+
+    private PagamentoResponse alterarStatusPeloRecebedor(
+            Long grupoId, Long pagamentoId, Usuario usuario, StatusPagamento alvo) {
+
+        Grupo grupo = grupoValidator.validarParticipante(grupoId, usuario);
+        Pagamento pagamento = buscarPagamentoDoGrupo(pagamentoId, grupo);
+
+        if (!pagamento.getRecebedor().getId().equals(usuario.getId())) {
+            throw new AcessoNegadoException(
+                    "Apenas o recebedor pode confirmar ou rejeitar o pagamento.");
+        }
+
+        StatusPagamento atual = pagamento.getStatus();
+
+        // Idempotente: já está no status desejado.
+        if (atual == alvo) {
+            return toResponse(pagamento);
+        }
+
+        // Só dá para transicionar a partir de PENDENTE.
+        if (atual != StatusPagamento.PENDENTE) {
+            String estado = atual == StatusPagamento.CONFIRMADO ? "confirmado" : "rejeitado";
+            throw new RegraNegocioException(
+                    "O pagamento já foi " + estado + " e não pode mais mudar de status.");
+        }
+
+        pagamento.setStatus(alvo);
+        return toResponse(pagamentoRepository.save(pagamento));
     }
 
     private Pagamento buscarPagamentoDoGrupo(Long pagamentoId, Grupo grupo) {

@@ -94,6 +94,8 @@ public class PagamentoController {
     )
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "Quitação estornada", content = @Content),
+            @ApiResponse(responseCode = "400", description = "Pagamento já confirmado não pode ser estornado",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiErrorResponse.class))),
             @ApiResponse(responseCode = "403", description = "Usuário não participa do grupo ou não registrou a quitação",
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiErrorResponse.class))),
             @ApiResponse(responseCode = "404", description = "Grupo ou quitação não encontrados",
@@ -107,5 +109,53 @@ public class PagamentoController {
     ) {
         pagamentoService.excluir(grupoId, pagamentoId, usuario);
         return ResponseEntity.noContent().build();
+    }
+
+    @Operation(
+            summary = "Confirma o recebimento de uma quitação",
+            description = "O recebedor confirma que recebeu o pagamento — só então ele passa a abater a dívida. "
+                    + "Idempotente: confirmar algo já confirmado retorna 200."
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Pagamento confirmado",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = PagamentoResponse.class))),
+            @ApiResponse(responseCode = "400", description = "Pagamento já rejeitado (não pode ser confirmado)",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiErrorResponse.class))),
+            @ApiResponse(responseCode = "403", description = "Usuário não é o recebedor ou não participa do grupo",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiErrorResponse.class))),
+            @ApiResponse(responseCode = "404", description = "Grupo ou quitação não encontrados",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiErrorResponse.class)))
+    })
+    @PostMapping("/{pagamentoId}/confirmar")
+    public ResponseEntity<PagamentoResponse> confirmar(
+            @PathVariable Long grupoId,
+            @PathVariable Long pagamentoId,
+            @AuthenticationPrincipal Usuario usuario
+    ) {
+        return ResponseEntity.ok(pagamentoService.confirmarPagamento(grupoId, pagamentoId, usuario));
+    }
+
+    @Operation(
+            summary = "Rejeita uma quitação",
+            description = "O recebedor nega que recebeu o pagamento. "
+                    + "Idempotente: rejeitar algo já rejeitado retorna 200."
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Pagamento rejeitado",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = PagamentoResponse.class))),
+            @ApiResponse(responseCode = "400", description = "Pagamento já confirmado (não pode ser rejeitado)",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiErrorResponse.class))),
+            @ApiResponse(responseCode = "403", description = "Usuário não é o recebedor ou não participa do grupo",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiErrorResponse.class))),
+            @ApiResponse(responseCode = "404", description = "Grupo ou quitação não encontrados",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiErrorResponse.class)))
+    })
+    @PostMapping("/{pagamentoId}/rejeitar")
+    public ResponseEntity<PagamentoResponse> rejeitar(
+            @PathVariable Long grupoId,
+            @PathVariable Long pagamentoId,
+            @AuthenticationPrincipal Usuario usuario
+    ) {
+        return ResponseEntity.ok(pagamentoService.rejeitarPagamento(grupoId, pagamentoId, usuario));
     }
 }
