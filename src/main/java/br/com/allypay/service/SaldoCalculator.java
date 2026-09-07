@@ -2,6 +2,7 @@ package br.com.allypay.service;
 
 import br.com.allypay.model.Despesa;
 import br.com.allypay.model.Pagamento;
+import br.com.allypay.model.StatusPagamento;
 import br.com.allypay.model.Usuario;
 import org.springframework.stereotype.Component;
 
@@ -11,13 +12,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Fonte única do cálculo de saldo de um grupo.
- * <p>
- * Saldo líquido de um participante = (o que pagou em despesas − a parte dele)
- * + quitações que ele pagou − quitações que ele recebeu.
- * Positivo = tem a receber; negativo = deve.
- */
 @Component
 public class SaldoCalculator {
 
@@ -34,6 +28,11 @@ public class SaldoCalculator {
 
         BigDecimal valorPorPessoa = valorPorPessoa(despesas, quantidade);
 
+        // Só pagamentos confirmados pelo recebedor abatem a dívida; pendentes/rejeitados ficam de fora.
+        List<Pagamento> confirmados = pagamentos.stream()
+                .filter(p -> p.getStatus() == StatusPagamento.CONFIRMADO)
+                .toList();
+
         for (Usuario participante : participantes) {
             Long id = participante.getId();
 
@@ -42,16 +41,17 @@ public class SaldoCalculator {
                     .map(Despesa::getValor)
                     .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-            BigDecimal quitacoesPagas = pagamentos.stream()
+            BigDecimal quitacoesPagas = confirmados.stream()
                     .filter(p -> p.getPagador().getId().equals(id))
                     .map(Pagamento::getValor)
                     .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-            BigDecimal quitacoesRecebidas = pagamentos.stream()
+            BigDecimal quitacoesRecebidas = confirmados.stream()
                     .filter(p -> p.getRecebedor().getId().equals(id))
                     .map(Pagamento::getValor)
                     .reduce(BigDecimal.ZERO, BigDecimal::add);
 
+            // despesasPagas - valorPorPessoa + pagamentosFeitos - pagamentosRecebidos
             BigDecimal saldo = pagouDespesas
                     .subtract(valorPorPessoa)
                     .add(quitacoesPagas)
