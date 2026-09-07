@@ -31,6 +31,10 @@ public class Pagamento {
     @Column(nullable = false)
     private LocalDate data;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", nullable = false, length = 20)
+    private StatusPagamento status;
+
     @ManyToOne
     @JoinColumn(name = "grupo_id", nullable = false)
     private Grupo grupo;
