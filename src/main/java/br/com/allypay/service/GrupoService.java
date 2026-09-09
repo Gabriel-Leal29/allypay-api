@@ -8,6 +8,7 @@ import br.com.allypay.dto.divida.DividaResponse;
 import br.com.allypay.dto.grupo.CriacaoGrupoRequest;
 import br.com.allypay.dto.grupo.GrupoResponse;
 import br.com.allypay.dto.usuario.UsuarioResumoResponse;
+import br.com.allypay.mapper.UsuarioResumoMapper;
 import br.com.allypay.exception.AcessoNegadoException;
 import br.com.allypay.exception.RegraNegocioException;
 import br.com.allypay.model.Despesa;
@@ -37,6 +38,7 @@ public class GrupoService {
     private final DespesaRepository despesaRepository;
     private final PagamentoRepository pagamentoRepository;
     private final SaldoCalculator saldoCalculator;
+    private final UsuarioResumoMapper usuarioResumoMapper;
 
     public PaginatedResponse<GrupoResponse> listar(Long usuarioId, Pageable pageable) {
         return PaginatedResponse.from(
@@ -188,7 +190,7 @@ public class GrupoService {
                     BigDecimal saldo = saldos.getOrDefault(usuario.getId(), BigDecimal.ZERO);
 
                     return new ParticipanteResumoResponse(
-                            new UsuarioResumoResponse(usuario.getId(), usuario.getNome()),
+                            usuarioResumoMapper.toResumo(usuario),
                             totalPago,
                             saldo
                     );
@@ -238,8 +240,8 @@ public class GrupoService {
             BigDecimal valor = divida.min(credito);
 
             resultado.add(new DividaResponse(
-                    new UsuarioResumoResponse(devedor.getId(), devedor.getNome()),
-                    new UsuarioResumoResponse(credor.getId(), credor.getNome()),
+                    usuarioResumoMapper.toResumo(devedor),
+                    usuarioResumoMapper.toResumo(credor),
                     valor
             ));
 
@@ -263,12 +265,10 @@ public class GrupoService {
     private GrupoResponse toResponse(Grupo grupo) {
         List<UsuarioResumoResponse> participantes = grupo.getParticipantes()
                 .stream()
-                .map(u -> new UsuarioResumoResponse(u.getId(), u.getNome()))
+                .map(usuarioResumoMapper::toResumo)
                 .toList();
 
-        UsuarioResumoResponse dono = grupo.getCriadoPor() == null
-                ? null
-                : new UsuarioResumoResponse(grupo.getCriadoPor().getId(), grupo.getCriadoPor().getNome());
+        UsuarioResumoResponse dono = usuarioResumoMapper.toResumo(grupo.getCriadoPor());
 
         return new GrupoResponse(grupo.getId(), grupo.getNomeGrupo(), dono, participantes);
     }
