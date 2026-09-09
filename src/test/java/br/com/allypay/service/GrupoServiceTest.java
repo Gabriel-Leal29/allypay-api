@@ -3,6 +3,8 @@ package br.com.allypay.service;
 import br.com.allypay.dto.despesa.ParticipanteResumoResponse;
 import br.com.allypay.dto.despesa.ResumoGrupoResponse;
 import br.com.allypay.dto.divida.DividaResponse;
+import br.com.allypay.dto.usuario.UsuarioResumoResponse;
+import br.com.allypay.mapper.UsuarioResumoMapper;
 import br.com.allypay.model.Despesa;
 import br.com.allypay.model.Grupo;
 import br.com.allypay.model.Usuario;
@@ -26,6 +28,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -44,6 +47,8 @@ class GrupoServiceTest {
     private PagamentoRepository pagamentoRepository;
     @Spy
     private SaldoCalculator saldoCalculator = new SaldoCalculator();
+    @Mock
+    private UsuarioResumoMapper usuarioResumoMapper;
 
     @InjectMocks
     private GrupoService grupoService;
@@ -61,6 +66,12 @@ class GrupoServiceTest {
 
         grupo = Grupo.builder().id(10L).nomeGrupo("República").build();
         grupo.getParticipantes().addAll(List.of(ana, bruno, carla));
+
+        // O mapper é testado à parte; aqui só devolve o resumo com id/nome (foto não importa no cálculo).
+        lenient().when(usuarioResumoMapper.toResumo(any())).thenAnswer(invocacao -> {
+            Usuario u = invocacao.getArgument(0);
+            return u == null ? null : new UsuarioResumoResponse(u.getId(), u.getNome(), null);
+        });
     }
 
     private Despesa despesa(Usuario pagador, String valor) {

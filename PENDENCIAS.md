@@ -137,6 +137,32 @@ apresentável: trocar por `MimeMessage` + `MimeMessageHelper` (`setText(html, tr
 **CSS inline** (clientes de e-mail ignoram `<style>`/CSS externo), o código de 6 dígitos em
 destaque e a identidade visual do AllyPay. Opcional: template com Thymeleaf. Prioridade baixa.
 
+## 10. Centralizar os mappers no package `mapper` (refactor)
+
+Hoje cada service tem seu próprio `toResponse`/`toDespesaResponse` privado espalhado. Começamos a
+centralizar com o `UsuarioResumoMapper` (em `br.com.allypay.mapper`) — a ideia é **mover os demais
+mapeamentos entidade → DTO pra lá também**, cada um num mapper `@Component` reutilizável, deixando
+os services só com regra de negócio.
+
+Espalhados hoje:
+
+| Mapper privado | Onde está | Vira DTO |
+|---|---|---|
+| `toResponse` | `GrupoService` | `GrupoResponse` |
+| mapeamento inline | `GrupoService.obterResumo` | `ResumoGrupoResponse` / `ParticipanteResumoResponse` |
+| mapeamento inline | `GrupoService.calcularDividas` | `DividaResponse` |
+| `toResponse` | `PagamentoService` | `PagamentoResponse` |
+| `toResponse` | `DespesaService` | `DespesaResponse` |
+| `toDespesaResponse` + inline | `DashboardService` | `DashboardResponse` / `DespesaResponse` |
+| `toResponse` | `UsuarioService` | `PerfilResponse` |
+
+Detalhe: o `UsuarioService.toResponse` **duplica** a lógica de gerar a `fotoUrl` assinada que já
+existe no `UsuarioResumoMapper` (mesmo `@Value` de validade + `gerarUrlLeitura`). Ao centralizar,
+extrair isso pra um único ponto (o mapper ou um helper no `S3Service`) e os dois passam a reusar.
+Refactor puro — sem mudança de contrato pro app. Prioridade baixa.
+
+**Fazer depois do item 9** (melhorar o e-mail de redefinição de senha).
+
 ---
 
 ## O que **não** muda
@@ -154,3 +180,4 @@ dela: **não trocar os códigos.**
 3. **Item 8** — cobertura de testes (SaldoCalculator, rotação de refresh, recuperação de senha).
 4. **Item 5** — polimento da mensagem de validação (baixa prioridade).
 5. **Item 9** — e-mail de recuperação em HTML (cosmético).
+6. **Item 10** — centralizar os mappers no package `mapper` (refactor, depois do item 9).
