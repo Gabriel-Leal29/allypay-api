@@ -35,3 +35,10 @@ out/
 
 ### VS Code ###
 .vscode/
+
+### Segredos (nunca comitar) ###
+# Chave privada da service account do Firebase (FCM) e afins
+*firebase-adminsdk*.json
+firebase-service-account.json
+*.pem
+application-local.properties
