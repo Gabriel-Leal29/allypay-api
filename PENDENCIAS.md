@@ -163,6 +163,24 @@ Refactor puro — sem mudança de contrato pro app. Prioridade baixa.
 
 **Fazer depois do item 9** (melhorar o e-mail de redefinição de senha).
 
+## 11. Notificação push também em pagamentos
+
+A feature de push (FCM) foi implementada e **dispara só na criação de despesa** (`DespesaCriadaEvent`
+→ `DespesaNotificacaoListener` → `NotificacaoService`). Falta cobrir os eventos de **pagamento**, que
+hoje **não** notificam ninguém:
+
+- **Pagamento registrado**: avisar o **recebedor** que há um pagamento aguardando a confirmação dele
+  (`AGUARDANDO_CONFIRMACAO`). É o caso mais útil — o recebedor precisa saber que tem algo pra confirmar.
+- **Pagamento confirmado/rejeitado**: avisar o **pagador** do desfecho (opcional).
+
+A infra já está pronta e é reutilizável: basta publicar um evento novo (ex.: `PagamentoRegistradoEvent`)
+no `PagamentoService` e criar um listener que chame `notificacaoService.enviarParaUsuarios(...)`, no
+mesmo molde da despesa (`AFTER_COMMIT` + `@Async`, best-effort). Atenção: diferente da despesa (que
+notifica vários membros), aqui o destinatário costuma ser **uma pessoa só** (o recebedor, ou o pagador).
+
+Lembrar de incluir no `data` da notificação o `tipo` (`"pagamento"`) e o `grupoId`/`pagamentoId` para
+o app navegar. E atualizar o handoff do front (`notificacoes-push-fcm-frontend.md`) com os novos tipos.
+
 ---
 
 ## O que **não** muda
@@ -181,3 +199,4 @@ dela: **não trocar os códigos.**
 4. **Item 5** — polimento da mensagem de validação (baixa prioridade).
 5. **Item 9** — e-mail de recuperação em HTML (cosmético).
 6. **Item 10** — centralizar os mappers no package `mapper` (refactor, depois do item 9).
+7. **Item 11** — push em pagamentos (recebedor ao registrar; pagador ao confirmar/rejeitar).
