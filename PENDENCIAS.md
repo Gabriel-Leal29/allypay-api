@@ -165,21 +165,23 @@ Refactor puro — sem mudança de contrato pro app. Prioridade baixa.
 
 ## 11. Notificação push também em pagamentos
 
-A feature de push (FCM) foi implementada e **dispara só na criação de despesa** (`DespesaCriadaEvent`
-→ `DespesaNotificacaoListener` → `NotificacaoService`). Falta cobrir os eventos de **pagamento**, que
-hoje **não** notificam ninguém:
+**Feito:**
+- ✅ **Criação de despesa** → notifica os demais membros (`DespesaCriadaEvent` → `DespesaNotificacaoListener`).
+- ✅ **Pagamento registrado** → notifica o **recebedor** que há um pagamento aguardando confirmação
+  (`PagamentoRegistradoEvent` → `PagamentoNotificacaoListener`).
 
-- **Pagamento registrado**: avisar o **recebedor** que há um pagamento aguardando a confirmação dele
-  (`AGUARDANDO_CONFIRMACAO`). É o caso mais útil — o recebedor precisa saber que tem algo pra confirmar.
-- **Pagamento confirmado/rejeitado**: avisar o **pagador** do desfecho (opcional).
+**Falta:**
+- ⏳ **Pagamento confirmado/rejeitado** → notificar o **pagador** do desfecho. O `alterarStatusPeloRecebedor`
+  (em `PagamentoService`) é o ponto: publicar um evento (ex.: `PagamentoStatusAlteradoEvent`) quando o status
+  muda para `CONFIRMADO`/`REJEITADO`, e um listener notifica `pagamento.getPagador()`. Cuidado: **não** notificar
+  no caminho idempotente (quando `atual == alvo`, nada mudou) — só quando houve transição de verdade.
 
-A infra já está pronta e é reutilizável: basta publicar um evento novo (ex.: `PagamentoRegistradoEvent`)
-no `PagamentoService` e criar um listener que chame `notificacaoService.enviarParaUsuarios(...)`, no
-mesmo molde da despesa (`AFTER_COMMIT` + `@Async`, best-effort). Atenção: diferente da despesa (que
-notifica vários membros), aqui o destinatário costuma ser **uma pessoa só** (o recebedor, ou o pagador).
+A infra está pronta e é reutilizável: mesmo molde (`AFTER_COMMIT` + `@Async`, best-effort), destinatário único
+(`List.of(pagador)`), com `data` contendo `tipo`, `grupoId`, `pagamentoId`. Lembrar de atualizar o handoff do
+front (`notificacoes-push-fcm-frontend.md`) com o novo caso.
 
-Lembrar de incluir no `data` da notificação o `tipo` (`"pagamento"`) e o `grupoId`/`pagamentoId` para
-o app navegar. E atualizar o handoff do front (`notificacoes-push-fcm-frontend.md`) com os novos tipos.
+**Ideia menor de refactor (quando pegar o item 10):** o `formatarValor` está duplicado nos dois listeners
+(`DespesaNotificacaoListener` e `PagamentoNotificacaoListener`) — extrair pra um helper compartilhado.
 
 ---
 
