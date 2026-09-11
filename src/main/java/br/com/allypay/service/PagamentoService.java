@@ -4,6 +4,7 @@ import br.com.allypay.dto.common.IdempotentResult;
 import br.com.allypay.dto.common.PaginatedResponse;
 import br.com.allypay.dto.pagamento.CriacaoPagamentoRequest;
 import br.com.allypay.dto.pagamento.PagamentoResponse;
+import br.com.allypay.event.PagamentoRegistradoEvent;
 import br.com.allypay.mapper.UsuarioResumoMapper;
 import br.com.allypay.exception.AcessoNegadoException;
 import br.com.allypay.exception.RecursoNaoEncontradoException;
@@ -16,6 +17,7 @@ import br.com.allypay.repository.PagamentoRepository;
 import br.com.allypay.validation.GrupoValidator;
 import br.com.allypay.validation.UsuarioValidator;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -31,6 +33,7 @@ public class PagamentoService {
     private final GrupoValidator grupoValidator;
     private final UsuarioValidator usuarioValidator;
     private final UsuarioResumoMapper usuarioResumoMapper;
+    private final ApplicationEventPublisher eventPublisher;
 
     public IdempotentResult<PagamentoResponse> registrar(
             Long grupoId,
@@ -72,7 +75,9 @@ public class PagamentoService {
                 .build();
 
         try {
-            return IdempotentResult.created(toResponse(pagamentoRepository.save(pagamento)));
+            Pagamento salvo = pagamentoRepository.save(pagamento);
+            publicarPagamentoRegistrado(grupo, salvo);
+            return IdempotentResult.created(toResponse(salvo));
         } catch (DataIntegrityViolationException e) {
             if (comChave) {
                 return pagamentoRepository
@@ -82,6 +87,18 @@ public class PagamentoService {
             }
             throw e;
         }
+    }
+
+    /** Notifica o recebedor de que há um pagamento aguardando a confirmação dele. */
+    private void publicarPagamentoRegistrado(Grupo grupo, Pagamento pagamento) {
+        eventPublisher.publishEvent(new PagamentoRegistradoEvent(
+                grupo.getId(),
+                grupo.getNomeGrupo(),
+                pagamento.getId(),
+                pagamento.getPagador().getNome(),
+                pagamento.getValor(),
+                pagamento.getRecebedor()
+        ));
     }
 
     public PaginatedResponse<PagamentoResponse> listar(Long grupoId, Usuario usuario, Pageable pageable) {
