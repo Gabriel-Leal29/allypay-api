@@ -4,6 +4,7 @@ import br.com.allypay.dto.common.IdempotentResult;
 import br.com.allypay.dto.common.PaginatedResponse;
 import br.com.allypay.dto.despesa.CriacaoDespesaRequest;
 import br.com.allypay.dto.despesa.DespesaResponse;
+import br.com.allypay.event.DespesaCriadaEvent;
 import br.com.allypay.mapper.UsuarioResumoMapper;
 import br.com.allypay.exception.AcessoNegadoException;
 import br.com.allypay.exception.RecursoNaoEncontradoException;
@@ -13,11 +14,13 @@ import br.com.allypay.model.Usuario;
 import br.com.allypay.repository.DespesaRepository;
 import br.com.allypay.validation.GrupoValidator;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 
 @Service
@@ -27,6 +30,7 @@ public class DespesaService {
     private final DespesaRepository despesaRepository;
     private final GrupoValidator grupoValidator;
     private final UsuarioResumoMapper usuarioResumoMapper;
+    private final ApplicationEventPublisher eventPublisher;
 
     public IdempotentResult<DespesaResponse> criar(
             Long grupoId,
@@ -56,7 +60,9 @@ public class DespesaService {
                 .build();
 
         try {
-            return IdempotentResult.created(toResponse(despesaRepository.save(despesa)));
+            Despesa salva = despesaRepository.save(despesa);
+            publicarDespesaCriada(grupo, usuario, salva);
+            return IdempotentResult.created(toResponse(salva));
         } catch (DataIntegrityViolationException e) {
             if (comChave) {
                 return despesaRepository
@@ -66,6 +72,30 @@ public class DespesaService {
             }
             throw e;
         }
+    }
+
+    /** Notifica os demais participantes (todos menos o autor) sobre a nova despesa. */
+    private void publicarDespesaCriada(Grupo grupo, Usuario autor, Despesa despesa) {
+        List<Usuario> destinatarios = grupo.getParticipantes().stream()
+                .filter(participante -> !participante.getId().equals(autor.getId()))
+                .toList();
+
+        if (destinatarios.isEmpty()) {
+            return;
+        }
+
+        // escreve o evento e o spring procura
+        // um @EventListener/@TransactionalEventListener
+        // q receba um DespesaCriadaEvent como parametro
+        // no caso o DespesaNotificacaoListener
+        eventPublisher.publishEvent(new DespesaCriadaEvent(
+                grupo.getId(),
+                grupo.getNomeGrupo(),
+                autor.getNome(),
+                despesa.getDescricao(),
+                despesa.getValor(),
+                destinatarios
+        ));
     }
 
     public PaginatedResponse<DespesaResponse> listar(Long grupoId, Usuario usuario, Pageable pageable) {
