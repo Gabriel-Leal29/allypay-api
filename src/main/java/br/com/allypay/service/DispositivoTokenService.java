@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.Collection;
 
 @Service
 @RequiredArgsConstructor
@@ -38,5 +39,16 @@ public class DispositivoTokenService {
         dispositivoTokenRepository.findByToken(token)
                 .filter(dispositivo -> dispositivo.getUsuario().getId().equals(usuario.getId()))
                 .ifPresent(dispositivoTokenRepository::delete);
+    }
+
+    /**
+     * Remove em lote os tokens que o FCM reportou como mortos (não registrados/ inválidos).
+     * Chamado pelo NotificacaoService após um envio, numa transação separada do I/O de rede.
+     */
+    @Transactional
+    public void removerTokens(Collection<String> tokens) {
+        if (tokens != null && !tokens.isEmpty()) {
+            dispositivoTokenRepository.deleteByTokenIn(tokens);
+        }
     }
 }
