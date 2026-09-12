@@ -5,6 +5,7 @@ import br.com.allypay.model.Categoria;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 
 public record DespesaResponse(
         Long id,
@@ -14,6 +15,7 @@ public record DespesaResponse(
         Categoria categoria,
         Long grupoId,
         String grupoNome,
-        UsuarioResumoResponse pagoPor
+        UsuarioResumoResponse pagoPor,
+        List<Long> participantesIds
 ) {
 }
