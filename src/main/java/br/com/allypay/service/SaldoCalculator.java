@@ -28,7 +28,7 @@ public class SaldoCalculator {
 
         BigDecimal valorPorPessoa = valorPorPessoa(despesas, quantidade);
 
-        // Só pagamentos confirmados pelo recebedor abatem a dívida; pendentes/rejeitados ficam de fora.
+        // Só pagamentos confirmados pelo destinatario abatem a dívida; pendentes/rejeitados ficam de fora.
         List<Pagamento> confirmados = pagamentos.stream()
                 .filter(p -> p.getStatus() == StatusPagamento.CONFIRMADO)
                 .toList();
