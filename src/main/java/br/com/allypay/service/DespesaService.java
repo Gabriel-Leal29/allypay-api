@@ -162,7 +162,8 @@ public class DespesaService {
                 despesa.getCategoria(),
                 despesa.getGrupo().getId(),
                 despesa.getGrupo().getNomeGrupo(),
-                usuarioResumoMapper.toResumo(despesa.getPagoPor())
+                usuarioResumoMapper.toResumo(despesa.getPagoPor()),
+                despesa.getParticipantes().stream().map(Usuario::getId).toList()
         );
     }
 }
