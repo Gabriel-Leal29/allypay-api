@@ -163,22 +163,17 @@ Refactor puro — sem mudança de contrato pro app. Prioridade baixa.
 
 **Fazer depois do item 9** (melhorar o e-mail de redefinição de senha).
 
-## 11. Notificação push também em pagamentos
+## 11. Notificação push também em pagamentos — ✅ concluído
 
-**Feito:**
 - ✅ **Criação de despesa** → notifica os demais membros (`DespesaCriadaEvent` → `DespesaNotificacaoListener`).
-- ✅ **Pagamento registrado** → notifica o **recebedor** que há um pagamento aguardando confirmação
-  (`PagamentoRegistradoEvent` → `PagamentoNotificacaoListener`).
+- ✅ **Pagamento registrado** → notifica o **recebedor** que há um pagamento aguardando confirmação.
+- ✅ **Pagamento confirmado/rejeitado** → notifica o **pagador** do desfecho.
 
-**Falta:**
-- ⏳ **Pagamento confirmado/rejeitado** → notificar o **pagador** do desfecho. O `alterarStatusPeloRecebedor`
-  (em `PagamentoService`) é o ponto: publicar um evento (ex.: `PagamentoStatusAlteradoEvent`) quando o status
-  muda para `CONFIRMADO`/`REJEITADO`, e um listener notifica `pagamento.getPagador()`. Cuidado: **não** notificar
-  no caminho idempotente (quando `atual == alvo`, nada mudou) — só quando houve transição de verdade.
-
-A infra está pronta e é reutilizável: mesmo molde (`AFTER_COMMIT` + `@Async`, best-effort), destinatário único
-(`List.of(pagador)`), com `data` contendo `tipo`, `grupoId`, `pagamentoId`. Lembrar de atualizar o handoff do
-front (`notificacoes-push-fcm-frontend.md`) com o novo caso.
+Os três casos de pagamento passam por um único `PagamentoNotificacaoEvent` (discriminado pelo
+`StatusPagamento`) → `PagamentoNotificacaoListener` (`switch` por status). O `PagamentoService.publicarPagamento`
+escolhe o destinatário conforme o estado: **recebedor** na criação, **pagador** no desfecho. Publicado só na
+transição real (o caminho idempotente `atual == alvo` sai antes, sem notificar). Mesmo molde de sempre
+(`AFTER_COMMIT` + `@Async`, best-effort), `data` com `tipo`/`grupoId`/`pagamentoId`.
 
 **Ideia menor de refactor (quando pegar o item 10):** o `formatarValor` está duplicado nos dois listeners
 (`DespesaNotificacaoListener` e `PagamentoNotificacaoListener`) — extrair pra um helper compartilhado.
@@ -201,4 +196,5 @@ dela: **não trocar os códigos.**
 4. **Item 5** — polimento da mensagem de validação (baixa prioridade).
 5. **Item 9** — e-mail de recuperação em HTML (cosmético).
 6. **Item 10** — centralizar os mappers no package `mapper` (refactor, depois do item 9).
-7. **Item 11** — push em pagamentos (recebedor ao registrar; pagador ao confirmar/rejeitar).
+
+(Item 11 — push em pagamentos — ✅ concluído.)

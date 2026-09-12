@@ -58,18 +58,18 @@ public class PagamentoController {
     @Operation(
             summary = "Registra uma quitação",
             description = "Registra que o usuário autenticado (pagador) pagou um valor a outro participante "
-                    + "(recebedor) para acertar dívidas. A data é opcional (padrão: hoje)."
+                    + "(destinatario) para acertar dívidas. A data é opcional (padrão: hoje)."
     )
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "Quitação registrada",
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = PagamentoResponse.class))),
             @ApiResponse(responseCode = "200", description = "Reenvio idempotente: a quitação com essa Idempotency-Key já existia; devolve a original",
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = PagamentoResponse.class))),
-            @ApiResponse(responseCode = "400", description = "Dados inválidos, recebedor igual ao pagador ou fora do grupo",
+            @ApiResponse(responseCode = "400", description = "Dados inválidos, destinatario igual ao pagador ou fora do grupo",
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiErrorResponse.class))),
             @ApiResponse(responseCode = "403", description = "Usuário não participa do grupo",
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiErrorResponse.class))),
-            @ApiResponse(responseCode = "404", description = "Grupo ou recebedor não encontrados",
+            @ApiResponse(responseCode = "404", description = "Grupo ou destinatario não encontrados",
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiErrorResponse.class)))
     })
     @PostMapping
@@ -113,7 +113,7 @@ public class PagamentoController {
 
     @Operation(
             summary = "Confirma o recebimento de uma quitação",
-            description = "O recebedor confirma que recebeu o pagamento — só então ele passa a abater a dívida. "
+            description = "O destinatario confirma que recebeu o pagamento — só então ele passa a abater a dívida. "
                     + "Idempotente: confirmar algo já confirmado retorna 200."
     )
     @ApiResponses({
@@ -121,7 +121,7 @@ public class PagamentoController {
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = PagamentoResponse.class))),
             @ApiResponse(responseCode = "400", description = "Pagamento já rejeitado (não pode ser confirmado)",
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiErrorResponse.class))),
-            @ApiResponse(responseCode = "403", description = "Usuário não é o recebedor ou não participa do grupo",
+            @ApiResponse(responseCode = "403", description = "Usuário não é o destinatario ou não participa do grupo",
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiErrorResponse.class))),
             @ApiResponse(responseCode = "404", description = "Grupo ou quitação não encontrados",
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiErrorResponse.class)))
@@ -137,7 +137,7 @@ public class PagamentoController {
 
     @Operation(
             summary = "Rejeita uma quitação",
-            description = "O recebedor nega que recebeu o pagamento. "
+            description = "O destinatario nega que recebeu o pagamento. "
                     + "Idempotente: rejeitar algo já rejeitado retorna 200."
     )
     @ApiResponses({
@@ -145,7 +145,7 @@ public class PagamentoController {
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = PagamentoResponse.class))),
             @ApiResponse(responseCode = "400", description = "Pagamento já confirmado (não pode ser rejeitado)",
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiErrorResponse.class))),
-            @ApiResponse(responseCode = "403", description = "Usuário não é o recebedor ou não participa do grupo",
+            @ApiResponse(responseCode = "403", description = "Usuário não é o destinatario ou não participa do grupo",
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiErrorResponse.class))),
             @ApiResponse(responseCode = "404", description = "Grupo ou quitação não encontrados",
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiErrorResponse.class)))

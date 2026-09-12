@@ -8,7 +8,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 
 public record CriacaoPagamentoRequest(
-        @NotNull(message = "O recebedor é obrigatório.")
+        @NotNull(message = "O destinatario é obrigatório.")
         Long recebedorId,
 
         @NotNull(message = "O valor é obrigatório.")

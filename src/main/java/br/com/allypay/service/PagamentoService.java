@@ -4,15 +4,12 @@ import br.com.allypay.dto.common.IdempotentResult;
 import br.com.allypay.dto.common.PaginatedResponse;
 import br.com.allypay.dto.pagamento.CriacaoPagamentoRequest;
 import br.com.allypay.dto.pagamento.PagamentoResponse;
-import br.com.allypay.event.PagamentoRegistradoEvent;
+import br.com.allypay.event.PagamentoNotificacaoEvent;
 import br.com.allypay.mapper.UsuarioResumoMapper;
 import br.com.allypay.exception.AcessoNegadoException;
 import br.com.allypay.exception.RecursoNaoEncontradoException;
 import br.com.allypay.exception.RegraNegocioException;
-import br.com.allypay.model.Grupo;
-import br.com.allypay.model.Pagamento;
-import br.com.allypay.model.StatusPagamento;
-import br.com.allypay.model.Usuario;
+import br.com.allypay.model.*;
 import br.com.allypay.repository.PagamentoRepository;
 import br.com.allypay.validation.GrupoValidator;
 import br.com.allypay.validation.UsuarioValidator;
@@ -53,7 +50,7 @@ public class PagamentoService {
         }
 
         if (request.recebedorId().equals(pagador.getId())) {
-            throw new RegraNegocioException("O pagador e o recebedor não podem ser a mesma pessoa.");
+            throw new RegraNegocioException("O pagador e o destinatario não podem ser a mesma pessoa.");
         }
 
         Usuario recebedor = usuarioValidator.buscarPorId(request.recebedorId());
@@ -61,7 +58,7 @@ public class PagamentoService {
         boolean recebedorNoGrupo = grupo.getParticipantes().stream()
                 .anyMatch(u -> u.getId().equals(recebedor.getId()));
         if (!recebedorNoGrupo) {
-            throw new RegraNegocioException("O recebedor não faz parte deste grupo.");
+            throw new RegraNegocioException("O destinatario não faz parte deste grupo.");
         }
 
         Pagamento pagamento = Pagamento.builder()
@@ -76,7 +73,7 @@ public class PagamentoService {
 
         try {
             Pagamento salvo = pagamentoRepository.save(pagamento);
-            publicarPagamentoRegistrado(grupo, salvo);
+            publicarPagamento(grupo, salvo);
             return IdempotentResult.created(toResponse(salvo));
         } catch (DataIntegrityViolationException e) {
             if (comChave) {
@@ -88,16 +85,20 @@ public class PagamentoService {
             throw e;
         }
     }
+    private void publicarPagamento(Grupo grupo, Pagamento pagamento) {
+        Usuario destinatario = pagamento.getStatus() == StatusPagamento.AGUARDANDO_CONFIRMACAO
+                ? pagamento.getRecebedor()   // criação:  avisa o recebedor
+                : pagamento.getPagador();    // confirmado/rejeitado: avisa o pagador
 
-    /** Notifica o recebedor de que há um pagamento aguardando a confirmação dele. */
-    private void publicarPagamentoRegistrado(Grupo grupo, Pagamento pagamento) {
-        eventPublisher.publishEvent(new PagamentoRegistradoEvent(
+        eventPublisher.publishEvent(new PagamentoNotificacaoEvent(
                 grupo.getId(),
                 grupo.getNomeGrupo(),
                 pagamento.getId(),
                 pagamento.getPagador().getNome(),
+                pagamento.getRecebedor().getNome(),
                 pagamento.getValor(),
-                pagamento.getRecebedor()
+                destinatario,
+                pagamento.getStatus()
         ));
     }
 
@@ -140,7 +141,7 @@ public class PagamentoService {
 
         if (!pagamento.getRecebedor().getId().equals(usuario.getId())) {
             throw new AcessoNegadoException(
-                    "Apenas o recebedor pode confirmar ou rejeitar o pagamento.");
+                    "Apenas o destinatario pode confirmar ou rejeitar o pagamento.");
         }
 
         StatusPagamento atual = pagamento.getStatus();
@@ -158,7 +159,9 @@ public class PagamentoService {
         }
 
         pagamento.setStatus(alvo);
-        return toResponse(pagamentoRepository.save(pagamento));
+        var response = toResponse(pagamentoRepository.save(pagamento));
+        publicarPagamento(pagamento.getGrupo(), pagamento);
+        return response;
     }
 
     private Pagamento buscarPagamentoDoGrupo(Long pagamentoId, Grupo grupo) {
