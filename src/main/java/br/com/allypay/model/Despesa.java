@@ -5,6 +5,8 @@ import lombok.*;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
 @Table(
@@ -45,6 +47,15 @@ public class Despesa {
     @ManyToOne
     @JoinColumn(name = "pago_por_id", nullable = false)
     private Usuario pagoPor;
+
+    @Builder.Default
+    @ManyToMany(fetch = FetchType.LAZY)
+    @JoinTable(
+            name = "despesa_participante",
+            joinColumns = @JoinColumn(name = "despesa_id"),
+            inverseJoinColumns = @JoinColumn(name = "usuario_id")
+    )
+    private List<Usuario> participantes = new ArrayList<>();
 
     @Column(name = "chave_idempotencia", length = 36)
     private String chaveIdempotencia;

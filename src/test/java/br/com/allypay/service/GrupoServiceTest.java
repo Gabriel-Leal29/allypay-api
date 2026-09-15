@@ -74,12 +74,19 @@ class GrupoServiceTest {
         });
     }
 
+    // Despesa dividida entre todos os membros do grupo (comportamento padrão).
     private Despesa despesa(Usuario pagador, String valor) {
+        return despesaEntre(pagador, valor, List.of(ana, bruno, carla));
+    }
+
+    // Despesa com um snapshot específico de participantes (para testar entrada/saída de membros).
+    private Despesa despesaEntre(Usuario pagador, String valor, List<Usuario> participantes) {
         return Despesa.builder()
                 .descricao("Despesa")
                 .valor(new BigDecimal(valor))
                 .grupo(grupo)
                 .pagoPor(pagador)
+                .participantes(participantes)
                 .build();
     }
 
@@ -145,5 +152,34 @@ class GrupoServiceTest {
                 .findFirst().orElseThrow();
         // Carla não pagou -> saldo -30
         assertEquals(0, resumoCarla.saldo().compareTo(new BigDecimal("-30.00")));
+    }
+
+    @Test
+    @DisplayName("Despesa só divide entre os participantes do snapshot (quem não participou não deve)")
+    void obterResumo_despesaNaoDivideParaQuemNaoParticipa() {
+        // Ana pagou 100, mas a despesa foi dividida SÓ entre Ana e Bruno (Carla não participou).
+        // Cada um dos dois cabe 50; Carla não deve nada por essa despesa.
+        when(grupoValidator.validarParticipante(anyLong(), any())).thenReturn(grupo);
+        when(despesaRepository.findByGrupo(grupo)).thenReturn(List.of(
+                despesaEntre(ana, "100.00", List.of(ana, bruno))
+        ));
+        when(pagamentoRepository.findByGrupo(grupo)).thenReturn(List.of());
+
+        ResumoGrupoResponse resumo = grupoService.obterResumo(10L, ana);
+
+        // Ana pagou 100, cabia 50 -> +50
+        ParticipanteResumoResponse resumoAna = resumo.participantes().stream()
+                .filter(p -> p.usuario().id().equals(1L)).findFirst().orElseThrow();
+        assertEquals(0, resumoAna.saldo().compareTo(new BigDecimal("50.00")));
+
+        // Bruno cabia 50 -> -50
+        ParticipanteResumoResponse resumoBruno = resumo.participantes().stream()
+                .filter(p -> p.usuario().id().equals(2L)).findFirst().orElseThrow();
+        assertEquals(0, resumoBruno.saldo().compareTo(new BigDecimal("-50.00")));
+
+        // Carla não participou da despesa -> saldo 0
+        ParticipanteResumoResponse resumoCarla = resumo.participantes().stream()
+                .filter(p -> p.usuario().id().equals(3L)).findFirst().orElseThrow();
+        assertEquals(0, resumoCarla.saldo().compareTo(BigDecimal.ZERO));
     }
 }
