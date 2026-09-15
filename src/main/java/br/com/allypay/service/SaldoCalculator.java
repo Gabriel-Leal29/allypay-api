@@ -21,12 +21,9 @@ public class SaldoCalculator {
             List<Pagamento> pagamentos
     ) {
         Map<Long, BigDecimal> saldos = new HashMap<>();
-        int quantidade = participantes.size();
-        if (quantidade == 0) {
+        if (participantes.isEmpty()) {
             return saldos;
         }
-
-        BigDecimal valorPorPessoa = valorPorPessoa(despesas, quantidade);
 
         // Só pagamentos confirmados pelo destinatario abatem a dívida; pendentes/rejeitados ficam de fora.
         List<Pagamento> confirmados = pagamentos.stream()
@@ -41,6 +38,12 @@ public class SaldoCalculator {
                     .map(Despesa::getValor)
                     .reduce(BigDecimal.ZERO, BigDecimal::add);
 
+            // Fatia da pessoa: para cada despesa em que ela é participante, valor / nº de participantes dela.
+            BigDecimal minhaParteDespesas = despesas.stream()
+                    .filter(d -> ehParticipante(d, id))
+                    .map(this::fatiaPorParticipante)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+
             BigDecimal quitacoesPagas = confirmados.stream()
                     .filter(p -> p.getPagador().getId().equals(id))
                     .map(Pagamento::getValor)
@@ -51,9 +54,9 @@ public class SaldoCalculator {
                     .map(Pagamento::getValor)
                     .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-            // despesasPagas - valorPorPessoa + pagamentosFeitos - pagamentosRecebidos
+            // despesasPagas - minhaParte + pagamentosFeitos - pagamentosRecebidos
             BigDecimal saldo = pagouDespesas
-                    .subtract(valorPorPessoa)
+                    .subtract(minhaParteDespesas)
                     .add(quitacoesPagas)
                     .subtract(quitacoesRecebidas);
 
@@ -63,6 +66,24 @@ public class SaldoCalculator {
         return saldos;
     }
 
+    private boolean ehParticipante(Despesa despesa, Long usuarioId) {
+        return despesa.getParticipantes().stream()
+                .anyMatch(u -> u.getId().equals(usuarioId));
+    }
+
+    private BigDecimal fatiaPorParticipante(Despesa despesa) {
+        int n = despesa.getParticipantes().size();
+        if (n == 0) {
+            return BigDecimal.ZERO; // defensivo: despesa sem participantes não é rateada
+        }
+        return despesa.getValor().divide(BigDecimal.valueOf(n), 2, RoundingMode.HALF_UP);
+    }
+
+    /**
+     * Média informativa (total das despesas ÷ nº de participantes) usada só para exibição no resumo.
+     * NÃO é a base do saldo — os saldos são rateados por despesa (ver calcularSaldos). Quando a
+     * composição de participantes variou entre despesas, este agregado é apenas aproximado.
+     */
     public BigDecimal valorPorPessoa(List<Despesa> despesas, int quantidadeParticipantes) {
         if (quantidadeParticipantes == 0) {
             return BigDecimal.ZERO;

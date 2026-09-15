@@ -20,6 +20,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -56,6 +57,7 @@ public class DespesaService {
                 .categoria(request.categoria())
                 .grupo(grupo)
                 .pagoPor(usuario)
+                .participantes(new ArrayList<>(grupo.getParticipantes()))
                 .chaveIdempotencia(comChave ? chaveIdempotencia : null)
                 .build();
 
@@ -160,7 +162,8 @@ public class DespesaService {
                 despesa.getCategoria(),
                 despesa.getGrupo().getId(),
                 despesa.getGrupo().getNomeGrupo(),
-                usuarioResumoMapper.toResumo(despesa.getPagoPor())
+                usuarioResumoMapper.toResumo(despesa.getPagoPor()),
+                despesa.getParticipantes().stream().map(Usuario::getId).toList()
         );
     }
 }
