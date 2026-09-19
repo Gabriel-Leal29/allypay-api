@@ -2,9 +2,11 @@ package br.com.allypay.controller;
 
 import br.com.allypay.dto.usuario.AlterarSenhaRequest;
 import br.com.allypay.dto.usuario.AtualizarPerfilRequest;
+import br.com.allypay.dto.usuario.ExcluirContaRequest;
 import br.com.allypay.dto.usuario.PerfilResponse;
 import br.com.allypay.exception.ApiErrorResponse;
 import br.com.allypay.model.Usuario;
+import br.com.allypay.service.ContaService;
 import br.com.allypay.service.UsuarioService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -34,6 +36,7 @@ import org.springframework.web.multipart.MultipartFile;
 public class UsuarioController {
 
     private final UsuarioService usuarioService;
+    private final ContaService contaService;
 
     @Operation(
             summary = "Retorna o perfil do usuário autenticado",
@@ -119,6 +122,28 @@ public class UsuarioController {
     @DeleteMapping("/foto")
     public ResponseEntity<Void> removerFoto(@AuthenticationPrincipal Usuario usuario) {
         usuarioService.removerFoto(usuario);
+        return ResponseEntity.noContent().build();
+    }
+
+    @Operation(
+            summary = "Exclui a conta do usuário autenticado",
+            description = "Exige a senha atual. A conta é anonimizada (nome vira \"Usuário excluído\", "
+                    + "e-mail/senha/foto são apagados) e desativada — o histórico financeiro dos demais "
+                    + "membros é preservado. Todas as sessões e tokens de push são revogados; após o 204 "
+                    + "o app deve limpar a sessão local e voltar ao login."
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "204", description = "Conta excluída; sessões e tokens revogados", content = @Content),
+            @ApiResponse(responseCode = "400", description = "Senha incorreta ou ausente",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiErrorResponse.class))),
+            @ApiResponse(responseCode = "401", description = "Token ausente ou inválido", content = @Content)
+    })
+    @DeleteMapping
+    public ResponseEntity<Void> excluirConta(
+            @Valid @RequestBody ExcluirContaRequest request,
+            @AuthenticationPrincipal Usuario usuario
+    ) {
+        contaService.excluir(usuario, request);
         return ResponseEntity.noContent().build();
     }
 }

@@ -23,6 +23,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -57,7 +58,7 @@ public class DespesaService {
                 .categoria(request.categoria())
                 .grupo(grupo)
                 .pagoPor(usuario)
-                .participantes(new ArrayList<>(grupo.getParticipantes()))
+                .participantes(participantesAtivos(grupo))
                 .chaveIdempotencia(comChave ? chaveIdempotencia : null)
                 .build();
 
@@ -74,6 +75,17 @@ public class DespesaService {
             }
             throw e;
         }
+    }
+
+    /**
+     * Snapshot de quem divide a despesa: membros do grupo no momento da criação, exceto contas
+     * excluídas (anonimizadas). Um usuário excluído continua no grupo para resolver o histórico
+     * antigo, mas não deve entrar em despesas novas — senão viraria uma fatia fantasma que ninguém paga.
+     */
+    private List<Usuario> participantesAtivos(Grupo grupo) {
+        return grupo.getParticipantes().stream()
+                .filter(Usuario::isAtivo)
+                .collect(Collectors.toCollection(ArrayList::new));
     }
 
     /** Notifica os demais participantes (todos menos o autor) sobre a nova despesa. */
