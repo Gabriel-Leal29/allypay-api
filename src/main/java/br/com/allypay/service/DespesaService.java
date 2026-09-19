@@ -5,7 +5,7 @@ import br.com.allypay.dto.common.PaginatedResponse;
 import br.com.allypay.dto.despesa.CriacaoDespesaRequest;
 import br.com.allypay.dto.despesa.DespesaResponse;
 import br.com.allypay.event.DespesaCriadaEvent;
-import br.com.allypay.mapper.UsuarioResumoMapper;
+import br.com.allypay.mapper.DespesaMapper;
 import br.com.allypay.exception.AcessoNegadoException;
 import br.com.allypay.exception.RecursoNaoEncontradoException;
 import br.com.allypay.model.Despesa;
@@ -30,7 +30,7 @@ public class DespesaService {
 
     private final DespesaRepository despesaRepository;
     private final GrupoValidator grupoValidator;
-    private final UsuarioResumoMapper usuarioResumoMapper;
+    private final DespesaMapper despesaMapper;
     private final ApplicationEventPublisher eventPublisher;
 
     public IdempotentResult<DespesaResponse> criar(
@@ -154,16 +154,6 @@ public class DespesaService {
     }
 
     private DespesaResponse toResponse(Despesa despesa) {
-        return new DespesaResponse(
-                despesa.getId(),
-                despesa.getDescricao(),
-                despesa.getValor(),
-                despesa.getData(),
-                despesa.getCategoria(),
-                despesa.getGrupo().getId(),
-                despesa.getGrupo().getNomeGrupo(),
-                usuarioResumoMapper.toResumo(despesa.getPagoPor()),
-                despesa.getParticipantes().stream().map(Usuario::getId).toList()
-        );
+        return despesaMapper.toResponse(despesa);
     }
 }
