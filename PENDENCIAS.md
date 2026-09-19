@@ -94,41 +94,37 @@ retroativamente**. O padrão usual é anonimizar ("Usuário removido") em vez de
 
 **Decidir:** implementar, ou assumir como limitação declarada.
 
-## 7. Três endpoints que o app nunca chama + teste de divergência
+## 7. Divergência de cálculo API × app — testes no backend ✅
 
-`GET /dashboard` · `GET /grupos/{id}/resumo` · `GET /grupos/{id}/dividas`
+> ⚠️ **O modelo de cálculo mudou.** Antes o saldo era `total ÷ nº de participantes atuais`. Agora é
+> **rateio por despesa**: cada `Despesa` guarda um snapshot de quem a divide (membros do grupo na
+> criação), e o saldo soma a fatia de cada um por despesa. Isso resolve entrada/saída de membro sem
+> mexer no histórico. (Feito no refactor "Rateio por participantes de cada despesa", PR #12.)
 
-O app refaz esses cálculos localmente para funcionar offline. O `CalculadoraResumo` do app foi
-escrito espelhando o `SaldoCalculator` daqui, e a conferência mostra que batem:
+Endpoints que o app recalcula localmente (offline): `GET /dashboard` · `GET /grupos/{id}/resumo` ·
+`GET /grupos/{id}/dividas`.
 
-| | API | App |
-|---|---|---|
-| Valor por pessoa | `total.divide(qtd, 2, HALF_UP)` | divisão de centavos inteiros meio-acima |
-| Saldo | `pagou − porPessoa + quitouPago − quitouRecebido` | idêntico |
-| Dívidas | credores/devedores por id, casados pelo menor valor (`GrupoService:207`) | mesmo algoritmo |
+**Lado backend — coberto por testes** (`SaldoCalculatorTest` + `GrupoServiceTest`):
+- **Divisão não exata:** R$ 10,00 entre 3 → 3,33 cada; o centavo residual fica com quem pagou
+  (soma dá +0,01, não é redistribuído).
+- **Despesa só divide entre os participantes do snapshot** (quem não participou não deve).
+- **Só pagamentos `CONFIRMADO` abatem** a dívida.
 
-**Falta um teste provando que continuam batendo.** `src/test` tem só `AllypayApiApplicationTests` e
-`GrupoServiceTest`. Uma mudança de arredondamento de um lado passa despercebida até a apresentação.
-
-Casos a cobrir:
-
-- **Divisão não exata:** R$ 10,00 para 3 → R$ 3,33 cada, e o centavo que sobra **não** é
-  redistribuído por nenhum dos dois. Confirmar que perdem o centavo do mesmo jeito.
-- **Empate na ordenação das dívidas:** dois credores com o mesmo valor.
-- **Saldo exatamente zero:** a API usa `compareTo(BigDecimal.ZERO)` (ignora escala), o app usa
-  inteiro. Devem concordar sobre quem entra em credores/devedores.
+**Lado app — pendente (não dá pra testar aqui):** o `CalculadoraResumo` do app precisa **espelhar a
+nova lógica** (rateio por despesa, mesmo arredondamento HALF_UP por despesa) e passar a guardar o
+`participantesIds` de cada despesa. Contrato e algoritmo estão no handoff
+`rateio-por-despesa-frontend.md`. **É o maior risco de divergência** — conferir com o exemplo de lá.
 
 **Atenção:** o app inclui despesas ainda **pendentes de envio** no cálculo, então os dois divergem
 de propósito enquanto a fila não esvaziou. A comparação só vale com tudo sincronizado.
 
-**Este é o item de maior risco da lista** e não depende de nenhuma feature nova.
-
 ## 8. Cobertura de testes
 
-Além do item 7, os pontos sem rede de proteção que mais importam são o `SaldoCalculator` (regra
-central do trabalho), a rotação de refresh token em `AuthService` / `RefreshTokenService` — que
-ficou mais complexa com o `revogarTodas` — e o fluxo de recuperação de senha
-(`RecuperacaoSenhaService`: validade, limite de tentativas, hash).
+- ✅ `SaldoCalculator` (regra central) — coberto pelo `SaldoCalculatorTest` (rateio por despesa,
+  residual de arredondamento, só CONFIRMADO abate) + casos no `GrupoServiceTest`.
+- ⏳ Rotação de refresh token em `AuthService` / `RefreshTokenService` (ficou mais complexa com o
+  `revogarTodas`).
+- ⏳ Fluxo de recuperação de senha (`RecuperacaoSenhaService`: validade, limite de tentativas, hash).
 
 ## 9. E-mail de recuperação de senha em HTML (cosmético)
 
@@ -137,31 +133,26 @@ apresentável: trocar por `MimeMessage` + `MimeMessageHelper` (`setText(html, tr
 **CSS inline** (clientes de e-mail ignoram `<style>`/CSS externo), o código de 6 dígitos em
 destaque e a identidade visual do AllyPay. Opcional: template com Thymeleaf. Prioridade baixa.
 
-## 10. Centralizar os mappers no package `mapper` (refactor)
+## 10. Centralizar os mappers no package `mapper` (refactor) — ✅ concluído
 
-Hoje cada service tem seu próprio `toResponse`/`toDespesaResponse` privado espalhado. Começamos a
-centralizar com o `UsuarioResumoMapper` (em `br.com.allypay.mapper`) — a ideia é **mover os demais
-mapeamentos entidade → DTO pra lá também**, cada um num mapper `@Component` reutilizável, deixando
-os services só com regra de negócio.
+Mapeamentos entidade → DTO puros agora vivem em `br.com.allypay.mapper`, cada um num `@Component`
+reutilizável; os services delegam num `toResponse` fininho.
 
-Espalhados hoje:
+- `FotoPerfilResolver` — ponto único da `fotoUrl` assinada (matou a duplicação entre
+  `UsuarioResumoMapper` e `UsuarioService`).
+- `DespesaMapper` — `Despesa → DespesaResponse` (reusado por `DespesaService` **e** `DashboardService`,
+  matou a duplicação do mapeamento).
+- `PagamentoMapper` — `Pagamento → PagamentoResponse`.
+- `GrupoMapper` — `Grupo → GrupoResponse`.
 
-| Mapper privado | Onde está | Vira DTO |
-|---|---|---|
-| `toResponse` | `GrupoService` | `GrupoResponse` |
-| mapeamento inline | `GrupoService.obterResumo` | `ResumoGrupoResponse` / `ParticipanteResumoResponse` |
-| mapeamento inline | `GrupoService.calcularDividas` | `DividaResponse` |
-| `toResponse` | `PagamentoService` | `PagamentoResponse` |
-| `toResponse` | `DespesaService` | `DespesaResponse` |
-| `toDespesaResponse` + inline | `DashboardService` | `DashboardResponse` / `DespesaResponse` |
-| `toResponse` | `UsuarioService` | `PerfilResponse` |
+**Ficou de propósito nos services** (não é mapeamento puro, e sim resultado computado): os
+`ResumoGrupoResponse`/`ParticipanteResumoResponse` (`obterResumo`), `DividaResponse`
+(`calcularDividas`) e o `DashboardResponse` — eles combinam valores calculados (saldo, totalPago),
+então continuam montados na regra de negócio, usando o `UsuarioResumoMapper` para a parte de usuário.
 
-Detalhe: o `UsuarioService.toResponse` **duplica** a lógica de gerar a `fotoUrl` assinada que já
-existe no `UsuarioResumoMapper` (mesmo `@Value` de validade + `gerarUrlLeitura`). Ao centralizar,
-extrair isso pra um único ponto (o mapper ou um helper no `S3Service`) e os dois passam a reusar.
-Refactor puro — sem mudança de contrato pro app. Prioridade baixa.
-
-**Fazer depois do item 9** (melhorar o e-mail de redefinição de senha).
+Ainda pendente (fora do escopo deste refactor): o `formatarValor` continua duplicado nos dois
+listeners de notificação (`DespesaNotificacaoListener`/`PagamentoNotificacaoListener`) — TODO pequeno
+se quiser unificar num helper.
 
 ## 11. Notificação push também em pagamentos — ✅ concluído
 
@@ -190,11 +181,11 @@ dela: **não trocar os códigos.**
 
 ## Ordem sugerida
 
-1. **Item 7** — o teste de divergência local × servidor. Não depende de nada e é o de maior risco.
-2. **Item 6** — excluir conta: implementar (anonimizando) ou declarar como limitação no TCC.
-3. **Item 8** — cobertura de testes (SaldoCalculator, rotação de refresh, recuperação de senha).
-4. **Item 5** — polimento da mensagem de validação (baixa prioridade).
-5. **Item 9** — e-mail de recuperação em HTML (cosmético).
-6. **Item 10** — centralizar os mappers no package `mapper` (refactor, depois do item 9).
+1. **Item 6** — excluir conta (anonimizando): agora destravado pelo rateio por despesa. Bloqueia publicar na Play Store.
+2. **Item 8** — testes restantes (rotação de refresh, recuperação de senha).
+3. **Item 5** — polimento da mensagem de validação (baixa prioridade).
+4. **Item 9** — e-mail de recuperação em HTML (cosmético).
 
-(Item 11 — push em pagamentos — ✅ concluído.)
+Concluídos: **7** (testes de cálculo no backend + refactor de rateio por despesa), **10** (mappers
+centralizados), **11** (push em pagamentos). Do item 7, o lado **app** (espelhar o cálculo) segue
+como trabalho do front — ver `rateio-por-despesa-frontend.md`.

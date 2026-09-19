@@ -2,7 +2,7 @@ package br.com.allypay.service;
 
 import br.com.allypay.dto.dashboard.DashboardResponse;
 import br.com.allypay.dto.despesa.DespesaResponse;
-import br.com.allypay.mapper.UsuarioResumoMapper;
+import br.com.allypay.mapper.DespesaMapper;
 import br.com.allypay.model.Despesa;
 import br.com.allypay.model.Grupo;
 import br.com.allypay.model.Pagamento;
@@ -29,7 +29,7 @@ public class DashboardService {
     private final DespesaRepository despesaRepository;
     private final PagamentoRepository pagamentoRepository;
     private final SaldoCalculator saldoCalculator;
-    private final UsuarioResumoMapper usuarioResumoMapper;
+    private final DespesaMapper despesaMapper;
 
     public DashboardResponse obter(Usuario usuario) {
         List<Grupo> grupos = grupoRepository.findByParticipantes_Id(usuario.getId());
@@ -104,16 +104,6 @@ public class DashboardService {
     }
 
     private DespesaResponse toDespesaResponse(Despesa despesa) {
-        return new DespesaResponse(
-                despesa.getId(),
-                despesa.getDescricao(),
-                despesa.getValor(),
-                despesa.getData(),
-                despesa.getCategoria(),
-                despesa.getGrupo().getId(),
-                despesa.getGrupo().getNomeGrupo(),
-                usuarioResumoMapper.toResumo(despesa.getPagoPor()),
-                despesa.getParticipantes().stream().map(Usuario::getId).toList()
-        );
+        return despesaMapper.toResponse(despesa);
     }
 }
