@@ -5,7 +5,7 @@ import br.com.allypay.dto.common.PaginatedResponse;
 import br.com.allypay.dto.pagamento.CriacaoPagamentoRequest;
 import br.com.allypay.dto.pagamento.PagamentoResponse;
 import br.com.allypay.event.PagamentoNotificacaoEvent;
-import br.com.allypay.mapper.UsuarioResumoMapper;
+import br.com.allypay.mapper.PagamentoMapper;
 import br.com.allypay.exception.AcessoNegadoException;
 import br.com.allypay.exception.RecursoNaoEncontradoException;
 import br.com.allypay.exception.RegraNegocioException;
@@ -29,7 +29,7 @@ public class PagamentoService {
     private final PagamentoRepository pagamentoRepository;
     private final GrupoValidator grupoValidator;
     private final UsuarioValidator usuarioValidator;
-    private final UsuarioResumoMapper usuarioResumoMapper;
+    private final PagamentoMapper pagamentoMapper;
     private final ApplicationEventPublisher eventPublisher;
 
     public IdempotentResult<PagamentoResponse> registrar(
@@ -176,15 +176,6 @@ public class PagamentoService {
     }
 
     private PagamentoResponse toResponse(Pagamento pagamento) {
-        return new PagamentoResponse(
-                pagamento.getId(),
-                pagamento.getValor(),
-                pagamento.getData(),
-                pagamento.getGrupo().getId(),
-                pagamento.getGrupo().getNomeGrupo(),
-                usuarioResumoMapper.toResumo(pagamento.getPagador()),
-                usuarioResumoMapper.toResumo(pagamento.getRecebedor()),
-                pagamento.getStatus()
-        );
+        return pagamentoMapper.toResponse(pagamento);
     }
 }
