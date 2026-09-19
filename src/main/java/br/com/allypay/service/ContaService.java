@@ -2,8 +2,12 @@ package br.com.allypay.service;
 
 import br.com.allypay.dto.usuario.ExcluirContaRequest;
 import br.com.allypay.exception.RegraNegocioException;
+import br.com.allypay.model.Grupo;
 import br.com.allypay.model.Usuario;
 import br.com.allypay.repository.CodigoRecuperacaoRepository;
+import br.com.allypay.repository.DespesaRepository;
+import br.com.allypay.repository.GrupoRepository;
+import br.com.allypay.repository.PagamentoRepository;
 import br.com.allypay.repository.UsuarioRepository;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
@@ -12,6 +16,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Comparator;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -35,13 +41,38 @@ public class ContaService {
     private final RefreshTokenService refreshTokenService;
     private final DispositivoTokenService dispositivoTokenService;
     private final CodigoRecuperacaoRepository codigoRecuperacaoRepository;
+    private final GrupoRepository grupoRepository;
+    private final DespesaRepository despesaRepository;
+    private final PagamentoRepository pagamentoRepository;
     private final S3Service s3Service;
+
+    //Transfere os grupos que o usuário é dono para o membro ativo mais antigo (menor id).
+    private void transferirGruposDoDono(Usuario dono) {
+        for (Grupo grupo : grupoRepository.findByCriadoPor(dono)) {
+            Optional<Usuario> novoDono = grupo.getParticipantes().stream()
+                    .filter(u -> !u.getId().equals(dono.getId()))
+                    .filter(Usuario::isAtivo)
+                    .min(Comparator.comparing(Usuario::getId)); //menor ID
+
+            if (novoDono.isPresent()) {
+                grupo.setCriadoPor(novoDono.get());
+                grupoRepository.save(grupo);
+            } else {
+                // Ninguém ativo para assumir: encerra o grupo e seu histórico.
+                pagamentoRepository.deleteByGrupo(grupo);
+                despesaRepository.deleteByGrupo(grupo);
+                grupoRepository.delete(grupo);
+            }
+        }
+    }
 
     @Transactional
     public void excluir(Usuario usuario, ExcluirContaRequest request) {
         if (!passwordEncoder.matches(request.senha(), usuario.getSenha())) {
             throw new RegraNegocioException("Senha incorreta.");
         }
+
+        transferirGruposDoDono(usuario);
 
         // Guarda a chave da foto para remover do S3
         String fotoChave = usuario.getFotoChave();
