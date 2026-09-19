@@ -8,6 +8,7 @@ import br.com.allypay.dto.divida.DividaResponse;
 import br.com.allypay.dto.grupo.CriacaoGrupoRequest;
 import br.com.allypay.dto.grupo.GrupoResponse;
 import br.com.allypay.dto.usuario.UsuarioResumoResponse;
+import br.com.allypay.mapper.GrupoMapper;
 import br.com.allypay.mapper.UsuarioResumoMapper;
 import br.com.allypay.exception.AcessoNegadoException;
 import br.com.allypay.exception.RegraNegocioException;
@@ -39,6 +40,7 @@ public class GrupoService {
     private final PagamentoRepository pagamentoRepository;
     private final SaldoCalculator saldoCalculator;
     private final UsuarioResumoMapper usuarioResumoMapper;
+    private final GrupoMapper grupoMapper;
 
     public PaginatedResponse<GrupoResponse> listar(Long usuarioId, Pageable pageable) {
         return PaginatedResponse.from(
@@ -263,13 +265,6 @@ public class GrupoService {
     }
 
     private GrupoResponse toResponse(Grupo grupo) {
-        List<UsuarioResumoResponse> participantes = grupo.getParticipantes()
-                .stream()
-                .map(usuarioResumoMapper::toResumo)
-                .toList();
-
-        UsuarioResumoResponse dono = usuarioResumoMapper.toResumo(grupo.getCriadoPor());
-
-        return new GrupoResponse(grupo.getId(), grupo.getNomeGrupo(), dono, participantes);
+        return grupoMapper.toResponse(grupo);
     }
 }

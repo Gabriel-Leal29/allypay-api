@@ -4,12 +4,12 @@ import br.com.allypay.dto.usuario.AlterarSenhaRequest;
 import br.com.allypay.dto.usuario.AtualizarPerfilRequest;
 import br.com.allypay.dto.usuario.PerfilResponse;
 import br.com.allypay.exception.RegraNegocioException;
+import br.com.allypay.mapper.FotoPerfilResolver;
 import br.com.allypay.model.Usuario;
 import br.com.allypay.repository.UsuarioRepository;
 import lombok.RequiredArgsConstructor;
 import net.coobird.thumbnailator.Thumbnails;
 import net.coobird.thumbnailator.geometry.Positions;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,7 +17,6 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.time.Duration;
 import java.util.UUID;
 
 @Service
@@ -28,9 +27,7 @@ public class UsuarioService {
     private final PasswordEncoder passwordEncoder;
     private final RefreshTokenService refreshTokenService;
     private final S3Service s3Service;
-
-    @Value("${app.aws.foto.url-validade-minutos:60}")
-    private long urlValidadeMinutos;
+    private final FotoPerfilResolver fotoPerfilResolver;
 
     public PerfilResponse perfil(Usuario usuario) {
         return toResponse(usuario);
@@ -117,17 +114,11 @@ public class UsuarioService {
     }
 
     private PerfilResponse toResponse(Usuario usuario) {
-        String fotoUrl = null;
-        if (usuario.getFotoChave() != null && s3Service.estaConfigurado()) {
-            fotoUrl = s3Service.gerarUrlLeitura(
-                    usuario.getFotoChave(), Duration.ofMinutes(urlValidadeMinutos));
-        }
-
         return new PerfilResponse(
                 usuario.getId(),
                 usuario.getNome(),
                 usuario.getEmail(),
-                fotoUrl
+                fotoPerfilResolver.urlDaFoto(usuario)
         );
     }
 }
