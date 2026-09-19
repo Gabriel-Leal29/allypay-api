@@ -1,0 +1,73 @@
+package br.com.allypay.service;
+
+import br.com.allypay.dto.usuario.ExcluirContaRequest;
+import br.com.allypay.exception.RegraNegocioException;
+import br.com.allypay.model.Usuario;
+import br.com.allypay.repository.CodigoRecuperacaoRepository;
+import br.com.allypay.repository.UsuarioRepository;
+import lombok.RequiredArgsConstructor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.UUID;
+
+/**
+ * Exclusão de conta (LGPD + requisito da Play Store).
+ * <p>
+ * Não apaga a linha do usuário: anonimiza os dados pessoais e desativa o acesso
+ * ({@code ativo = false}). O registro precisa continuar existindo porque as despesas
+ * guardam um snapshot de quem participou e o rateio dos <b>outros</b> membros depende
+ * dele — apagar reescreveria retroativamente a conta de todo mundo. Nas listas o usuário
+ * aparece como "Usuário excluído".
+ */
+@Service
+@RequiredArgsConstructor
+public class ContaService {
+
+    private static final Logger log = LoggerFactory.getLogger(ContaService.class);
+    private static final String NOME_ANONIMO = "Usuário excluído";
+
+    private final UsuarioRepository usuarioRepository;
+    private final PasswordEncoder passwordEncoder;
+    private final RefreshTokenService refreshTokenService;
+    private final DispositivoTokenService dispositivoTokenService;
+    private final CodigoRecuperacaoRepository codigoRecuperacaoRepository;
+    private final S3Service s3Service;
+
+    @Transactional
+    public void excluir(Usuario usuario, ExcluirContaRequest request) {
+        if (!passwordEncoder.matches(request.senha(), usuario.getSenha())) {
+            throw new RegraNegocioException("Senha incorreta.");
+        }
+
+        // Guarda a chave da foto para remover do S3
+        String fotoChave = usuario.getFotoChave();
+
+        // Anonimiza os dados pessoais. O e-mail vira uma sentinela única (constraint unique +
+        // é a chave de login); a senha vira um hash aleatório que ninguém conhece a origem.
+        usuario.setNome(NOME_ANONIMO);
+        usuario.setEmail("excluido+" + usuario.getId() + "@allypay.local");
+        usuario.setSenha(passwordEncoder.encode(UUID.randomUUID().toString()));
+        usuario.setFotoChave(null);
+        usuario.setAtivo(false);
+        usuarioRepository.save(usuario);
+
+        // Encerra tudo que dá acesso ou permite contato.
+        refreshTokenService.revogarTodas(usuario);
+        dispositivoTokenService.removerTodosDoUsuario(usuario);
+        codigoRecuperacaoRepository.deleteByUsuario(usuario);
+
+        // Remove a foto do S3
+        if (fotoChave != null && s3Service.estaConfigurado()) {
+            try {
+                s3Service.remover(fotoChave);
+            } catch (RuntimeException e) {
+                log.warn("Falha ao remover foto do S3 na exclusão da conta (chave={}): {}",
+                        fotoChave, e.getMessage());
+            }
+        }
+    }
+}
