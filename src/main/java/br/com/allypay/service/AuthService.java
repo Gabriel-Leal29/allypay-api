@@ -34,6 +34,11 @@ public class AuthService {
             throw new CredenciaisInvalidasException("Credenciais inválidas.");
         }
 
+        // Conta excluída (anonimizada): mensagem genérica, não revela o estado da conta.
+        if (!user.isAtivo()) {
+            throw new CredenciaisInvalidasException("Credenciais inválidas.");
+        }
+
         return montarSessao(user);
     }
 
@@ -41,6 +46,13 @@ public class AuthService {
     public LoginResponse refresh(RefreshRequest request) {
         RefreshToken atual = refreshTokenService.validar(request.refreshToken());
         Usuario user = atual.getUsuario();
+
+        // Defesa em profundidade: a exclusão já revoga os refresh tokens, mas se um
+        // sobreviver, não renova a sessão de uma conta inativa.
+        if (!user.isAtivo()) {
+            refreshTokenService.revogar(atual);
+            throw new CredenciaisInvalidasException("Credenciais inválidas.");
+        }
 
         // Rotação: o token usado é revogado e uma nova sessão é emitida.
         refreshTokenService.revogar(atual);
