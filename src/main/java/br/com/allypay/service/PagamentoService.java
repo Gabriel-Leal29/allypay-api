@@ -61,10 +61,15 @@ public class PagamentoService {
             throw new RegraNegocioException("O destinatario não faz parte deste grupo.");
         }
 
+        boolean recebedorAtivo = recebedor.isAtivo();
+        StatusPagamento status = recebedorAtivo
+                ? StatusPagamento.AGUARDANDO_CONFIRMACAO
+                : StatusPagamento.CONFIRMADO; //recebedor inativo, conta excluida
+
         Pagamento pagamento = Pagamento.builder()
                 .valor(request.valor())
                 .data(request.data() != null ? request.data() : LocalDate.now())
-                .status(StatusPagamento.AGUARDANDO_CONFIRMACAO)
+                .status(status)
                 .grupo(grupo)
                 .pagador(pagador)
                 .recebedor(recebedor)
@@ -73,7 +78,9 @@ public class PagamentoService {
 
         try {
             Pagamento salvo = pagamentoRepository.save(pagamento);
-            publicarPagamento(grupo, salvo);
+            if (recebedorAtivo) {
+                publicarPagamento(grupo, salvo);
+            }
             return IdempotentResult.created(toResponse(salvo));
         } catch (DataIntegrityViolationException e) {
             if (comChave) {

@@ -2,6 +2,7 @@ package br.com.allypay.repository;
 
 import br.com.allypay.model.Grupo;
 import br.com.allypay.model.Pagamento;
+import br.com.allypay.model.StatusPagamento;
 import br.com.allypay.model.Usuario;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -26,4 +27,7 @@ public interface PagamentoRepository extends JpaRepository<Pagamento, Long> {
     boolean existsByGrupoAndPagador(Grupo grupo, Usuario pagador);
 
     boolean existsByGrupoAndRecebedor(Grupo grupo, Usuario recebedor);
+
+    // Exclusão de conta: acertos que o excluído deveria confirmar e nunca mais vai (ficariam presos).
+    List<Pagamento> findByRecebedorAndStatus(Usuario recebedor, StatusPagamento status);
 }

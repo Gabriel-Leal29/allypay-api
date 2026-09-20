@@ -3,6 +3,8 @@ package br.com.allypay.service;
 import br.com.allypay.dto.usuario.ExcluirContaRequest;
 import br.com.allypay.exception.RegraNegocioException;
 import br.com.allypay.model.Grupo;
+import br.com.allypay.model.Pagamento;
+import br.com.allypay.model.StatusPagamento;
 import br.com.allypay.model.Usuario;
 import br.com.allypay.repository.CodigoRecuperacaoRepository;
 import br.com.allypay.repository.DespesaRepository;
@@ -17,6 +19,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Comparator;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -66,6 +69,15 @@ public class ContaService {
         }
     }
 
+    private void confirmarAcertosPendentesRecebidos(Usuario usuario) {
+        List<Pagamento> pendentes = pagamentoRepository
+                .findByRecebedorAndStatus(usuario, StatusPagamento.AGUARDANDO_CONFIRMACAO);
+        for (Pagamento pagamento : pendentes) {
+            pagamento.setStatus(StatusPagamento.CONFIRMADO);
+        }
+        pagamentoRepository.saveAll(pendentes);
+    }
+
     @Transactional
     public void excluir(Usuario usuario, ExcluirContaRequest request) {
         if (!passwordEncoder.matches(request.senha(), usuario.getSenha())) {
@@ -73,6 +85,7 @@ public class ContaService {
         }
 
         transferirGruposDoDono(usuario);
+        confirmarAcertosPendentesRecebidos(usuario);
 
         // Guarda a chave da foto para remover do S3
         String fotoChave = usuario.getFotoChave();

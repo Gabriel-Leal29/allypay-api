@@ -70,7 +70,7 @@ class GrupoServiceTest {
         // O mapper é testado à parte; aqui só devolve o resumo com id/nome (foto não importa no cálculo).
         lenient().when(usuarioResumoMapper.toResumo(any())).thenAnswer(invocacao -> {
             Usuario u = invocacao.getArgument(0);
-            return u == null ? null : new UsuarioResumoResponse(u.getId(), u.getNome(), null);
+            return u == null ? null : new UsuarioResumoResponse(u.getId(), u.getNome(), null, u.isAtivo());
         });
     }
 
