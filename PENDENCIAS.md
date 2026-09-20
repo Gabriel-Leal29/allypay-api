@@ -143,12 +143,13 @@ de propósito enquanto a fila não esvaziou. A comparação só vale com tudo si
 
 São testes unitários com Mockito (sem banco), no mesmo molde do `GrupoServiceTest`.
 
-## 9. E-mail de recuperação de senha em HTML (cosmético)
+## 9. E-mail de recuperação de senha em HTML — ✅ concluído
 
-Hoje o `EmailService` manda o código como **texto puro** (`SimpleMailMessage`). Para deixar
-apresentável: trocar por `MimeMessage` + `MimeMessageHelper` (`setText(html, true)`), com HTML e
-**CSS inline** (clientes de e-mail ignoram `<style>`/CSS externo), o código de 6 dígitos em
-destaque e a identidade visual do AllyPay. Opcional: template com Thymeleaf. Prioridade baixa.
+O `EmailService` passou a enviar `MimeMessage` (`MimeMessageHelper`, multipart) com **HTML + CSS
+inline** (layout em tabela, código de 6 dígitos em destaque, identidade AllyPay) e **texto puro como
+fallback** (`setText(textoPuro, html)` → multipart/alternative, pra cliente sem HTML). A cor de marca
+está num único ponto no template (`#16a34a`) — fácil de trocar pela oficial. Falha de envio vira
+`IllegalStateException` (infra), sem vazar detalhe pro usuário.
 
 ## 10. Centralizar os mappers no package `mapper` (refactor) — ✅ concluído
 
@@ -198,13 +199,12 @@ dela: **não trocar os códigos.**
 
 ## Ordem sugerida
 
-1. **Item 5** — polimento da mensagem de validação (baixa prioridade).
-2. **Item 9** — e-mail de recuperação em HTML (cosmético).
+1. **Item 5** — polimento da mensagem de validação (baixa prioridade) — **único item aberto**.
 
 Fora de código, na submissão da Play Store: página web pública de exclusão de conta (ver item 6).
 
 Concluídos: **6** (excluir conta — anonimização + bloqueio de login + transferência de posse),
 **7** (testes de cálculo no backend + refactor de rateio por despesa), **8** (cobertura de refresh
-e recuperação de senha), **10** (mappers
+e recuperação de senha), **9** (e-mail de recuperação em HTML), **10** (mappers
 centralizados), **11** (push em pagamentos). Do item 7, o lado **app** (espelhar o cálculo) segue
 como trabalho do front — ver `rateio-por-despesa-frontend.md`.
