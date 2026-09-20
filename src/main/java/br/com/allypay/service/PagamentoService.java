@@ -10,6 +10,7 @@ import br.com.allypay.exception.AcessoNegadoException;
 import br.com.allypay.exception.RecursoNaoEncontradoException;
 import br.com.allypay.exception.RegraNegocioException;
 import br.com.allypay.model.*;
+import br.com.allypay.repository.DespesaRepository;
 import br.com.allypay.repository.PagamentoRepository;
 import br.com.allypay.validation.GrupoValidator;
 import br.com.allypay.validation.UsuarioValidator;
@@ -19,6 +20,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Optional;
 
@@ -27,9 +29,11 @@ import java.util.Optional;
 public class PagamentoService {
 
     private final PagamentoRepository pagamentoRepository;
+    private final DespesaRepository despesaRepository;
     private final GrupoValidator grupoValidator;
     private final UsuarioValidator usuarioValidator;
     private final PagamentoMapper pagamentoMapper;
+    private final SaldoCalculator saldoCalculator;
     private final ApplicationEventPublisher eventPublisher;
 
     public IdempotentResult<PagamentoResponse> registrar(
@@ -62,6 +66,13 @@ public class PagamentoService {
         }
 
         boolean recebedorAtivo = recebedor.isAtivo();
+
+        // Recebedor excluído não confirma nem contesta: a confirmação deixa de ser a defesa contra
+        // acertos inventados. Então só deixamos quitar o que o pagador realmente deve a ele.
+        if (!recebedorAtivo) {
+            validarDividaComContaExcluida(grupo, pagador, recebedor, request.valor());
+        }
+
         StatusPagamento status = recebedorAtivo
                 ? StatusPagamento.AGUARDANDO_CONFIRMACAO
                 : StatusPagamento.CONFIRMADO; //recebedor inativo, conta excluida
@@ -92,6 +103,22 @@ public class PagamentoService {
             throw e;
         }
     }
+    private void validarDividaComContaExcluida(
+            Grupo grupo, Usuario pagador, Usuario recebedor, BigDecimal valor) {
+        BigDecimal maxima = saldoCalculator.dividaMaxima(
+                grupo.getParticipantes(),
+                despesaRepository.findByGrupo(grupo),
+                pagamentoRepository.findByGrupo(grupo),
+                pagador.getId(), recebedor.getId());
+
+        if (maxima.signum() <= 0) {
+            throw new RegraNegocioException("Você não tem dívidas com esta conta excluída.");
+        }
+        if (valor.compareTo(maxima.add(SaldoCalculator.TOLERANCIA_QUITACAO)) > 0) {
+            throw new RegraNegocioException("O valor é maior do que você deve a esta conta excluída.");
+        }
+    }
+
     private void publicarPagamento(Grupo grupo, Pagamento pagamento) {
         Usuario destinatario = pagamento.getStatus() == StatusPagamento.AGUARDANDO_CONFIRMACAO
                 ? pagamento.getRecebedor()   // criação:  avisa o recebedor
@@ -125,7 +152,8 @@ public class PagamentoService {
             throw new AcessoNegadoException("Apenas quem registrou o pagamento pode estorná-lo.");
         }
 
-        if (pagamento.getStatus() == StatusPagamento.CONFIRMADO) {
+        if (pagamento.getStatus() == StatusPagamento.CONFIRMADO
+                && pagamento.getRecebedor().isAtivo()) {
             throw new RegraNegocioException("Não é possível estornar um pagamento já confirmado.");
         }
 

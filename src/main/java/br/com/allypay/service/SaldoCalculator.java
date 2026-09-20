@@ -15,6 +15,23 @@ import java.util.Map;
 @Component
 public class SaldoCalculator {
 
+    public static final BigDecimal TOLERANCIA_QUITACAO = new BigDecimal("0.01");
+
+    public BigDecimal dividaMaxima(
+            List<Usuario> participantes,
+            List<Despesa> despesas,
+            List<Pagamento> pagamentos,
+            Long pagadorId,
+            Long recebedorId
+    ) {
+        Map<Long, BigDecimal> saldos = calcularSaldos(participantes, despesas, pagamentos);
+        BigDecimal dividaPagador = saldos.getOrDefault(pagadorId, BigDecimal.ZERO)
+                .min(BigDecimal.ZERO).abs();               // parte negativa do saldo (o quanto ele deve)
+        BigDecimal creditoRecebedor = saldos.getOrDefault(recebedorId, BigDecimal.ZERO)
+                .max(BigDecimal.ZERO);                      // parte positiva do saldo (o quanto tem a receber)
+        return dividaPagador.min(creditoRecebedor);
+    }
+
     public Map<Long, BigDecimal> calcularSaldos(
             List<Usuario> participantes,
             List<Despesa> despesas,

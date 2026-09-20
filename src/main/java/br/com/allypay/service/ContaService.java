@@ -18,6 +18,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
@@ -47,6 +48,7 @@ public class ContaService {
     private final GrupoRepository grupoRepository;
     private final DespesaRepository despesaRepository;
     private final PagamentoRepository pagamentoRepository;
+    private final SaldoCalculator saldoCalculator;
     private final S3Service s3Service;
 
     //Transfere os grupos que o usuário é dono para o membro ativo mais antigo (menor id).
@@ -69,13 +71,32 @@ public class ContaService {
         }
     }
 
-    private void confirmarAcertosPendentesRecebidos(Usuario usuario) {
+    /**
+     * Resolve os acertos AGUARDANDO_CONFIRMACAO em que o excluído é o RECEBEDOR. Cada um é confirmado
+     * só até a dívida real do pagador (mesma checagem do registrar) — o que passar disso seria um acerto
+     * inventado e é descartado. Silencioso (não passa pelo fluxo de notificação). Acertos em que o excluído
+     * é o PAGADOR não são tocados: o recebedor continua ativo e decide normalmente.
+     */
+    private void resolverAcertosPendentesRecebidos(Usuario recebedor) {
         List<Pagamento> pendentes = pagamentoRepository
-                .findByRecebedorAndStatus(usuario, StatusPagamento.AGUARDANDO_CONFIRMACAO);
+                .findByRecebedorAndStatus(recebedor, StatusPagamento.AGUARDANDO_CONFIRMACAO);
+
         for (Pagamento pagamento : pendentes) {
-            pagamento.setStatus(StatusPagamento.CONFIRMADO);
+            Grupo grupo = pagamento.getGrupo();
+            BigDecimal maxima = saldoCalculator.dividaMaxima(
+                    grupo.getParticipantes(),
+                    despesaRepository.findByGrupo(grupo),
+                    pagamentoRepository.findByGrupo(grupo),
+                    pagamento.getPagador().getId(), recebedor.getId());
+
+            if (pagamento.getValor().compareTo(maxima.add(SaldoCalculator.TOLERANCIA_QUITACAO)) <= 0) {
+                pagamento.setStatus(StatusPagamento.CONFIRMADO);
+                pagamentoRepository.saveAndFlush(pagamento); // reflete no cálculo do próximo pendente
+            } else {
+                pagamentoRepository.delete(pagamento);        // acerto sem dívida correspondente: descarta
+                pagamentoRepository.flush();
+            }
         }
-        pagamentoRepository.saveAll(pendentes);
     }
 
     @Transactional
@@ -85,7 +106,7 @@ public class ContaService {
         }
 
         transferirGruposDoDono(usuario);
-        confirmarAcertosPendentesRecebidos(usuario);
+        resolverAcertosPendentesRecebidos(usuario);
 
         // Guarda a chave da foto para remover do S3
         String fotoChave = usuario.getFotoChave();
