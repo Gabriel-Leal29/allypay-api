@@ -26,4 +26,7 @@ public interface DispositivoTokenRepository extends JpaRepository<DispositivoTok
     @Modifying
     @Query("delete from DispositivoToken d where d.token in :tokens")
     void deleteByTokenIn(@Param("tokens") Collection<String> tokens);
+
+    // Exclusão de conta: remove todos os aparelhos do usuário de uma vez.
+    void deleteByUsuario(Usuario usuario);
 }

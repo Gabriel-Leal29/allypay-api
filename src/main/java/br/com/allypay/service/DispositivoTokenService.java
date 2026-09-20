@@ -41,6 +41,12 @@ public class DispositivoTokenService {
                 .ifPresent(dispositivoTokenRepository::delete);
     }
 
+    /** Exclusão de conta: apaga todos os aparelhos do usuário para não receber mais push. */
+    @Transactional
+    public void removerTodosDoUsuario(Usuario usuario) {
+        dispositivoTokenRepository.deleteByUsuario(usuario);
+    }
+
     /**
      * Remove em lote os tokens que o FCM reportou como mortos (não registrados/ inválidos).
      * Chamado pelo NotificacaoService após um envio, numa transação separada do I/O de rede.

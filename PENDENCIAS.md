@@ -86,13 +86,24 @@ Ilegível se chegar na UI, e contraditório (o mesmo campo aparece como "obrigat
 Hoje não aparece porque o app espelha as validações e barra antes de enviar — mas é uma rede de
 proteção que depende das duas regras nunca divergirem. Prioridade baixa.
 
-## 6. Excluir a conta — não existe
+## 6. Excluir a conta — ✅ concluído
 
-Exigência da Play Store se for publicado, e assunto de LGPD. Complicação real: o `SaldoCalculator`
-divide o total pelo número de participantes, então **remover alguém muda a conta de todo mundo
-retroativamente**. O padrão usual é anonimizar ("Usuário removido") em vez de apagar.
+`DELETE /me` (exige a senha atual) → **204**. Soft delete + anonimização (`ContaService`):
 
-**Decidir:** implementar, ou assumir como limitação declarada.
+- **Anonimiza:** `nome`→"Usuário excluído", `email`→sentinela única (`excluido+<id>@allypay.local`),
+  `senha`→hash aleatório, `fotoChave`→null (+ remove do S3, best-effort), `ativo`→`false`.
+- **Corta acesso/contato:** revoga refresh tokens, apaga tokens de push (FCM) e códigos de recuperação.
+- **Bloqueio de login inativo** nas três portas: `AuthService.login`, `AuthService.refresh` e o
+  `JwtAuthFilter` (barra o access token que ainda não expirou → 401). Mensagem sempre genérica.
+- **Rateio:** o registro do usuário permanece (as despesas antigas guardam o snapshot dele, o
+  rateio dos outros não muda). Despesas **novas** filtram só `ativo`, então o excluído não vira
+  fatia fantasma. Aproveita o modelo de rateio por despesa (PR #12) — era o que destravava isto.
+- **Posse de grupo:** se o excluído era dono, a posse passa ao membro ativo mais antigo (menor `id`);
+  sem outro ativo, o grupo é encerrado.
+
+Front: handoff em `excluir-conta-frontend.md` (limpar sessão + banco local no 204, "Usuário excluído"
+nas listas, troca de dono/grupo sumido). **Pendente de submissão (não é código):** a Play Store
+também exige uma **página web pública** descrevendo a exclusão.
 
 ## 7. Divergência de cálculo API × app — testes no backend ✅
 
@@ -181,11 +192,13 @@ dela: **não trocar os códigos.**
 
 ## Ordem sugerida
 
-1. **Item 6** — excluir conta (anonimizando): agora destravado pelo rateio por despesa. Bloqueia publicar na Play Store.
-2. **Item 8** — testes restantes (rotação de refresh, recuperação de senha).
-3. **Item 5** — polimento da mensagem de validação (baixa prioridade).
-4. **Item 9** — e-mail de recuperação em HTML (cosmético).
+1. **Item 8** — testes restantes (rotação de refresh, recuperação de senha).
+2. **Item 5** — polimento da mensagem de validação (baixa prioridade).
+3. **Item 9** — e-mail de recuperação em HTML (cosmético).
 
-Concluídos: **7** (testes de cálculo no backend + refactor de rateio por despesa), **10** (mappers
+Fora de código, na submissão da Play Store: página web pública de exclusão de conta (ver item 6).
+
+Concluídos: **6** (excluir conta — anonimização + bloqueio de login + transferência de posse),
+**7** (testes de cálculo no backend + refactor de rateio por despesa), **10** (mappers
 centralizados), **11** (push em pagamentos). Do item 7, o lado **app** (espelhar o cálculo) segue
 como trabalho do front — ver `rateio-por-despesa-frontend.md`.

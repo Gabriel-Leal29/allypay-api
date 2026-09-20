@@ -35,4 +35,8 @@ public class Usuario {
 
     @Column(name = "foto_chave", length = 200)
     private String fotoChave;
+
+    @Builder.Default
+    @Column(nullable = false, columnDefinition = "TINYINT(1) NOT NULL DEFAULT 1")
+    private boolean ativo = true;
 }
