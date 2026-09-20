@@ -129,13 +129,19 @@ nova lógica** (rateio por despesa, mesmo arredondamento HALF_UP por despesa) e 
 **Atenção:** o app inclui despesas ainda **pendentes de envio** no cálculo, então os dois divergem
 de propósito enquanto a fila não esvaziou. A comparação só vale com tudo sincronizado.
 
-## 8. Cobertura de testes
+## 8. Cobertura de testes — ✅ concluído
 
-- ✅ `SaldoCalculator` (regra central) — coberto pelo `SaldoCalculatorTest` (rateio por despesa,
-  residual de arredondamento, só CONFIRMADO abate) + casos no `GrupoServiceTest`.
-- ⏳ Rotação de refresh token em `AuthService` / `RefreshTokenService` (ficou mais complexa com o
-  `revogarTodas`).
-- ⏳ Fluxo de recuperação de senha (`RecuperacaoSenhaService`: validade, limite de tentativas, hash).
+- ✅ `SaldoCalculator` (regra central) — `SaldoCalculatorTest` (rateio por despesa, residual de
+  arredondamento, só CONFIRMADO abate, `dividaMaxima` do acerto com conta excluída) + `GrupoServiceTest`.
+- ✅ Rotação de refresh token — `RefreshTokenServiceTest` (guarda hash e não o token cru, validar
+  aceita/expira/não-encontrado, `revogarTodas`, logout idempotente) + `AuthServiceTest` (login ok,
+  e-mail/senha inválidos, **conta inativa bloqueada** no login e no refresh, **refresh rotaciona**
+  revogando o token usado, register salva com senha codificada).
+- ✅ Fluxo de recuperação de senha — `RecuperacaoSenhaServiceTest` (não revela conta inexistente,
+  guarda hash + validade de 8 min, fluxo completo com o código do e-mail, expirado, limite de
+  tentativas, código errado conta a falha via transação à parte).
+
+São testes unitários com Mockito (sem banco), no mesmo molde do `GrupoServiceTest`.
 
 ## 9. E-mail de recuperação de senha em HTML (cosmético)
 
@@ -192,13 +198,13 @@ dela: **não trocar os códigos.**
 
 ## Ordem sugerida
 
-1. **Item 8** — testes restantes (rotação de refresh, recuperação de senha).
-2. **Item 5** — polimento da mensagem de validação (baixa prioridade).
-3. **Item 9** — e-mail de recuperação em HTML (cosmético).
+1. **Item 5** — polimento da mensagem de validação (baixa prioridade).
+2. **Item 9** — e-mail de recuperação em HTML (cosmético).
 
 Fora de código, na submissão da Play Store: página web pública de exclusão de conta (ver item 6).
 
 Concluídos: **6** (excluir conta — anonimização + bloqueio de login + transferência de posse),
-**7** (testes de cálculo no backend + refactor de rateio por despesa), **10** (mappers
+**7** (testes de cálculo no backend + refactor de rateio por despesa), **8** (cobertura de refresh
+e recuperação de senha), **10** (mappers
 centralizados), **11** (push em pagamentos). Do item 7, o lado **app** (espelhar o cálculo) segue
 como trabalho do front — ver `rateio-por-despesa-frontend.md`.
