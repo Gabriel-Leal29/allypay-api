@@ -21,6 +21,6 @@ public class UsuarioResumoMapper {
             return null;
         }
         return new UsuarioResumoResponse(
-                usuario.getId(), usuario.getNome(), fotoPerfilResolver.urlDaFoto(usuario));
+                usuario.getId(), usuario.getNome(), fotoPerfilResolver.urlDaFoto(usuario), usuario.isAtivo());
     }
 }
