@@ -34,9 +34,9 @@ class SaldoCalculatorTest {
                 .build();
     }
 
-    private Pagamento pagamento(Usuario pagador, Usuario recebedor, String valor, StatusPagamento status) {
+    private Pagamento pagamento(Usuario pagador, Usuario recebedor, StatusPagamento status) {
         return Pagamento.builder()
-                .valor(new BigDecimal(valor))
+                .valor(new BigDecimal("15.00"))
                 .pagador(pagador)
                 .recebedor(recebedor)
                 .status(status)
@@ -87,7 +87,7 @@ class SaldoCalculatorTest {
         Map<Long, BigDecimal> pendente = calculator.calcularSaldos(
                 List.of(ana, bruno),
                 despesas,
-                List.of(pagamento(bruno, ana, "15.00", StatusPagamento.AGUARDANDO_CONFIRMACAO)));
+                List.of(pagamento(bruno, ana, StatusPagamento.AGUARDANDO_CONFIRMACAO)));
         assertEquals(0, pendente.get(1L).compareTo(new BigDecimal("15.00")));
         assertEquals(0, pendente.get(2L).compareTo(new BigDecimal("-15.00")));
 
@@ -95,8 +95,40 @@ class SaldoCalculatorTest {
         Map<Long, BigDecimal> confirmado = calculator.calcularSaldos(
                 List.of(ana, bruno),
                 despesas,
-                List.of(pagamento(bruno, ana, "15.00", StatusPagamento.CONFIRMADO)));
+                List.of(pagamento(bruno, ana, StatusPagamento.CONFIRMADO)));
         assertEquals(0, confirmado.get(1L).compareTo(BigDecimal.ZERO));
         assertEquals(0, confirmado.get(2L).compareTo(BigDecimal.ZERO));
+    }
+
+    @Test
+    @DisplayName("dividaMaxima: teto é o menor entre a dívida do pagador e o crédito do recebedor")
+    void dividaMaxima_limitadaPeloMenor() {
+        // Carla paga 60 dividido [Ana, Carla] → Ana −30, Carla +30.
+        // Bruno paga 140 dividido [Ana, Bruno] → Ana −70, Bruno +70.
+        // Saldos: Ana −100, Bruno +70, Carla +30.
+        List<Despesa> despesas = List.of(
+                despesa(carla, "60.00", List.of(ana, carla)),
+                despesa(bruno, "140.00", List.of(ana, bruno)));
+        List<Usuario> participantes = List.of(ana, bruno, carla);
+
+        // Ana deve 100 no total, mas Carla só tem 30 a receber → o teto é 30.
+        BigDecimal anaParaCarla = calculator.dividaMaxima(participantes, despesas, List.of(), 1L, 3L);
+        assertEquals(0, anaParaCarla.compareTo(new BigDecimal("30.00")));
+    }
+
+    @Test
+    @DisplayName("dividaMaxima: quem não deve não pode quitar (bloqueia acerto inventado)")
+    void dividaMaxima_semDivida_ehZero() {
+        // Carla paga 60 dividido [Ana, Carla] → Ana −30, Carla +30, Bruno 0.
+        List<Despesa> despesas = List.of(despesa(carla, "60.00", List.of(ana, carla)));
+        List<Usuario> participantes = List.of(ana, bruno, carla);
+
+        // Bruno está zerado: não pode "quitar" nada com Carla (é o cenário de fraude do front).
+        BigDecimal brunoParaCarla = calculator.dividaMaxima(participantes, despesas, List.of(), 2L, 3L);
+        assertEquals(0, brunoParaCarla.compareTo(BigDecimal.ZERO));
+
+        // Ana, que realmente deve 30 a Carla, tem teto 30.
+        BigDecimal anaParaCarla = calculator.dividaMaxima(participantes, despesas, List.of(), 1L, 3L);
+        assertEquals(0, anaParaCarla.compareTo(new BigDecimal("30.00")));
     }
 }
