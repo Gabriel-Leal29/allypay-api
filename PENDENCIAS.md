@@ -74,17 +74,13 @@ manda pro login (sessões revogadas). Sem `Idempotency-Key` (é online).
 
 # Pendências
 
-## 5. Mensagem de validação vem com o nome do campo e concatenada
+## 5. Mensagem de validação — ✅ concluído
 
-`GlobalExceptionHandler.handleValidation` monta `"campo: mensagem"` e junta todas as violações:
-
-```
-"senhaNova: A nova senha é obrigatória.; senhaAtual: A senha atual é obrigatória.; senhaNova: A nova senha deve ter ao menos 6 caracteres."
-```
-
-Ilegível se chegar na UI, e contraditório (o mesmo campo aparece como "obrigatória" e "mínimo 6").
-Hoje não aparece porque o app espelha as validações e barra antes de enviar — mas é uma rede de
-proteção que depende das duas regras nunca divergirem. Prioridade baixa.
+`GlobalExceptionHandler.handleValidation` agora monta **uma mensagem por campo** (a primeira),
+**sem o nome do campo** e **sem repetir** mensagens contraditórias do mesmo campo, juntando as frases
+com espaço. Ex.: em vez de `"senhaNova: A nova senha é obrigatória.; senhaAtual: ...; senhaNova: ..."`
+sai `"A senha atual é obrigatória. A nova senha é obrigatória."`. Fallback `"Dados inválidos."` se
+não houver erro de campo. Legível caso chegue direto na UI.
 
 ## 6. Excluir a conta — ✅ concluído
 
@@ -168,9 +164,8 @@ reutilizável; os services delegam num `toResponse` fininho.
 (`calcularDividas`) e o `DashboardResponse` — eles combinam valores calculados (saldo, totalPago),
 então continuam montados na regra de negócio, usando o `UsuarioResumoMapper` para a parte de usuário.
 
-Ainda pendente (fora do escopo deste refactor): o `formatarValor` continua duplicado nos dois
-listeners de notificação (`DespesaNotificacaoListener`/`PagamentoNotificacaoListener`) — TODO pequeno
-se quiser unificar num helper.
+✅ **Resolvido também:** o `formatarValor`, antes duplicado nos dois listeners de notificação, virou
+`br.com.allypay.util.FormatadorMoeda.reais(...)` — ponto único.
 
 ## 11. Notificação push também em pagamentos — ✅ concluído
 
@@ -184,8 +179,7 @@ escolhe o destinatário conforme o estado: **recebedor** na criação, **pagador
 transição real (o caminho idempotente `atual == alvo` sai antes, sem notificar). Mesmo molde de sempre
 (`AFTER_COMMIT` + `@Async`, best-effort), `data` com `tipo`/`grupoId`/`pagamentoId`.
 
-**Ideia menor de refactor (quando pegar o item 10):** o `formatarValor` está duplicado nos dois listeners
-(`DespesaNotificacaoListener` e `PagamentoNotificacaoListener`) — extrair pra um helper compartilhado.
+✅ O `formatarValor` duplicado nos dois listeners foi extraído para `util.FormatadorMoeda` (ver item 5).
 
 ---
 
@@ -199,12 +193,13 @@ dela: **não trocar os códigos.**
 
 ## Ordem sugerida
 
-1. **Item 5** — polimento da mensagem de validação (baixa prioridade) — **único item aberto**.
+**Não há mais pendências de código na API.** 🎉 Todos os itens (5–11) estão concluídos.
 
-Fora de código, na submissão da Play Store: página web pública de exclusão de conta (ver item 6).
+Resta apenas, **fora de código**, na submissão da Play Store: a página web pública de exclusão de
+conta (ver item 6).
 
-Concluídos: **6** (excluir conta — anonimização + bloqueio de login + transferência de posse),
-**7** (testes de cálculo no backend + refactor de rateio por despesa), **8** (cobertura de refresh
-e recuperação de senha), **9** (e-mail de recuperação em HTML), **10** (mappers
-centralizados), **11** (push em pagamentos). Do item 7, o lado **app** (espelhar o cálculo) segue
-como trabalho do front — ver `rateio-por-despesa-frontend.md`.
+Concluídos: **5** (mensagem de validação legível + `FormatadorMoeda`), **6** (excluir conta —
+anonimização + bloqueio de login + transferência de posse), **7** (testes de cálculo no backend +
+refactor de rateio por despesa), **8** (cobertura de refresh e recuperação de senha), **9** (e-mail
+de recuperação em HTML), **10** (mappers centralizados), **11** (push em pagamentos). Do item 7, o
+lado **app** (espelhar o cálculo) segue como trabalho do front — ver `rateio-por-despesa-frontend.md`.

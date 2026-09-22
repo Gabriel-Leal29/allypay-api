@@ -2,13 +2,13 @@ package br.com.allypay.listener;
 
 import br.com.allypay.event.DespesaCriadaEvent;
 import br.com.allypay.service.NotificacaoService;
+import br.com.allypay.util.FormatadorMoeda;
 import lombok.RequiredArgsConstructor;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
-import java.math.BigDecimal;
 import java.util.Map;
 
 @Component
@@ -29,7 +29,7 @@ public class DespesaNotificacaoListener {
     public void aoCriarDespesa(DespesaCriadaEvent evento) {
         String titulo = "Nova despesa em " + evento.grupoNome();
         String corpo = evento.autorNome() + " adicionou \"" + evento.descricao()
-                + "\" de " + formatarValor(evento.valor()) + ".";
+                + "\" de " + FormatadorMoeda.reais(evento.valor()) + ".";
 
         Map<String, String> dados = Map.of(
                 "tipo", "despesa",
@@ -37,9 +37,5 @@ public class DespesaNotificacaoListener {
         );
 
         notificacaoService.enviarParaUsuarios(evento.destinatarios(), titulo, corpo, dados);
-    }
-
-    private String formatarValor(BigDecimal valor) {
-        return "R$ " + valor.toPlainString().replace('.', ',');
     }
 }
