@@ -1,15 +1,14 @@
 package br.com.allypay.listener;
 
 import br.com.allypay.event.PagamentoNotificacaoEvent;
-import br.com.allypay.model.StatusPagamento;
 import br.com.allypay.service.NotificacaoService;
+import br.com.allypay.util.FormatadorMoeda;
 import lombok.RequiredArgsConstructor;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
-import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 
@@ -27,29 +26,29 @@ public class PagamentoNotificacaoListener {
     @Async
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void aoRegistrarPagamento(PagamentoNotificacaoEvent evento) {
-        String titulo = "";
-        String corpo = "";
+        String titulo;
+        String corpo;
 
         switch (evento.tipoEvento()) {
             case AGUARDANDO_CONFIRMACAO:
                 // Vai para o recebedor: quem registrou (o pagador) é o "ator" do texto.
                 titulo = "Pagamento aguardando confirmação";
                 corpo = evento.pagadorNome() + " registrou um pagamento de "
-                        + formatarValor(evento.valor()) + " para você. Confirme se recebeu.";
+                        + FormatadorMoeda.reais(evento.valor()) + " para você. Confirme se recebeu.";
                 break;
 
             case CONFIRMADO:
                 // Vai para o pagador: quem confirmou o recebimento é o recebedor.
                 titulo = "Pagamento confirmado";
                 corpo = evento.recebedorNome() + " confirmou o recebimento do pagamento de "
-                        + formatarValor(evento.valor()) + ".";
+                        + FormatadorMoeda.reais(evento.valor()) + ".";
                 break;
 
             case REJEITADO:
                 // Vai para o pagador: quem rejeitou é o recebedor.
                 titulo = "Pagamento rejeitado";
                 corpo = evento.recebedorNome() + " rejeitou o recebimento do pagamento de "
-                        + formatarValor(evento.valor()) + ".";
+                        + FormatadorMoeda.reais(evento.valor()) + ".";
                 break;
 
             default:
@@ -64,9 +63,5 @@ public class PagamentoNotificacaoListener {
         );
 
         notificacaoService.enviarParaUsuarios(List.of(evento.destinatario()), titulo, corpo, dados);
-    }
-
-    private String formatarValor(BigDecimal valor) {
-        return "R$ " + valor.toPlainString().replace('.', ',');
     }
 }
