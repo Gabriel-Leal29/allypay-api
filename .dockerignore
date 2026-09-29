@@ -1,0 +1,6 @@
+# Nao envia pro build do Docker (o jar e recompilado dentro da imagem).
+build/
+.gradle/
+.git/
+.idea/
+*.iml
