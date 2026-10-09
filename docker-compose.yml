@@ -1,0 +1,25 @@
+# Banco MySQL para desenvolvimento local: docker compose up -d
+# Usuario, senha e nome do banco batem com os padroes do application.properties,
+# entao a API conecta sem precisar de variavel de ambiente.
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: allypay-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: "1234"
+      MYSQL_DATABASE: allypay
+    ports:
+      - "3306:3306"
+    volumes:
+      - allypay-mysql-data:/var/lib/mysql
+    healthcheck:
+      # 127.0.0.1 (TCP) so responde depois que a inicializacao do banco termina.
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  # Nome fixo: os dados sobrevivem a docker compose down (so somem com down -v).
+  allypay-mysql-data:
+    name: allypay-mysql-data
