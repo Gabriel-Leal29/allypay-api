@@ -107,18 +107,6 @@ public class GrupoService {
         grupoRepository.delete(grupo);
     }
 
-    public GrupoResponse adicionarParticipante(Long grupoId, String email, Usuario solicitante) {
-        Grupo grupo = grupoValidator.validarParticipante(grupoId, solicitante);
-        exigirDono(grupo, solicitante, "adicionar participantes");
-
-        Usuario novoParticipante = usuarioValidator.buscarPorEmail(email);
-
-        grupoValidator.validarUsuarioNaoPertence(grupo, novoParticipante);
-
-        grupo.getParticipantes().add(novoParticipante);
-        return toResponse(grupoRepository.save(grupo));
-    }
-
     @Transactional
     public GrupoResponse removerParticipante(Long grupoId, Long usuarioId, Usuario solicitante) {
         Grupo grupo = grupoValidator.validarParticipante(grupoId, solicitante);

@@ -4,7 +4,6 @@ import br.com.allypay.dto.common.IdempotentResult;
 import br.com.allypay.dto.common.PaginatedResponse;
 import br.com.allypay.dto.despesa.ResumoGrupoResponse;
 import br.com.allypay.dto.divida.DividaResponse;
-import br.com.allypay.dto.grupo.AddParticipanteRequest;
 import br.com.allypay.dto.grupo.CriacaoGrupoRequest;
 import br.com.allypay.dto.grupo.GrupoResponse;
 import br.com.allypay.exception.ApiErrorResponse;
@@ -139,31 +138,6 @@ public class GrupoController {
     ) {
         grupoService.excluir(grupoId, usuario);
         return ResponseEntity.noContent().build();
-    }
-
-    @Operation(
-            summary = "Adiciona um participante ao grupo",
-            description = "Adiciona ao grupo o usuário identificado pelo e-mail informado. "
-                    + "Apenas o dono (criador) do grupo pode adicionar participantes."
-    )
-    @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Participante adicionado",
-                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = GrupoResponse.class))),
-            @ApiResponse(responseCode = "400", description = "Dados inválidos ou usuário já pertence ao grupo",
-                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiErrorResponse.class))),
-            @ApiResponse(responseCode = "403", description = "Solicitante não participa do grupo",
-                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiErrorResponse.class))),
-            @ApiResponse(responseCode = "404", description = "Grupo ou usuário do e-mail não encontrados",
-                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiErrorResponse.class)))
-    })
-    @PostMapping("/{grupoId}/participantes")
-    public ResponseEntity<GrupoResponse> adicionarParticipante(
-            @PathVariable Long grupoId,
-            @Valid @RequestBody AddParticipanteRequest request,
-            @AuthenticationPrincipal Usuario usuario
-    ) {
-        return ResponseEntity.ok(
-                grupoService.adicionarParticipante(grupoId, request.email(), usuario));
     }
 
     @Operation(
