@@ -185,21 +185,36 @@ transição real (o caminho idempotente `atual == alvo` sai antes, sem notificar
 
 ## O que **não** muda
 
-O app está satisfeito com o contrato atual de `/auth/*`, `/grupos`, `/grupos/{id}/despesas`,
-`/grupos/{id}/pagamentos` e `/grupos/{id}/participantes`. O padrão de erro (`ApiErrorResponse` com
-`message` em pt-BR) é consumido direto na UI. A distinção **401** (não autenticado → o app tenta
-refresh) × **403** (sem permissão → mostra mensagem e **não** desloga) está correta e o app depende
-dela: **não trocar os códigos.**
+O contrato de `/auth/*`, `/grupos`, `/grupos/{id}/despesas` e `/grupos/{id}/pagamentos` segue estável.
+O padrão de erro (`ApiErrorResponse` com `message` em pt-BR) é consumido direto na UI. A distinção
+**401** (não autenticado → o app tenta refresh) × **403** (sem permissão → mostra mensagem e **não**
+desloga) está correta e o app depende dela: **não trocar os códigos.**
 
-## Ordem sugerida
+> ⚠️ **Mudou (ver "Pós-deploy" abaixo):** o `POST /grupos/{id}/participantes` (adicionar direto) foi
+> **removido** e virou o **fluxo de convite** — o front precisa migrar.
 
-**Não há mais pendências de código na API.** 🎉 Todos os itens (5–11) estão concluídos.
+## Pós-deploy (evolução depois que a API foi pra produção)
 
-Resta apenas, **fora de código**, na submissão da Play Store: a página web pública de exclusão de
-conta (ver item 6).
+A API está **em produção no Railway** (`https://allypay-api-production.up.railway.app`). Depois do deploy:
 
-Concluídos: **5** (mensagem de validação legível + `FormatadorMoeda`), **6** (excluir conta —
-anonimização + bloqueio de login + transferência de posse), **7** (testes de cálculo no backend +
-refactor de rateio por despesa), **8** (cobertura de refresh e recuperação de senha), **9** (e-mail
-de recuperação em HTML), **10** (mappers centralizados), **11** (push em pagamentos). Do item 7, o
-lado **app** (espelhar o cálculo) segue como trabalho do front — ver `rateio-por-despesa-frontend.md`.
+- ✅ **Lembrete de dívida** — `POST /grupos/{id}/lembretes`: push amigável do credor pro devedor,
+  validação de dívida real e **limite de 1/dia** por par (429 + `Retry-After`). Handoff
+  `lembrete`/`convite`... ver `Informacoes claude de chat`.
+- ✅ **Deploy (Railway)** — Dockerfile (`bootJar -x test`), `server.port=${PORT}`, MySQL gerenciado, e
+  integrações ligadas por **env var**: Firebase (`FIREBASE_CREDENTIALS_JSON`, conteúdo do JSON), S3
+  (`APP_AWS_*`), e-mail (`EMAIL_DE_ENVIO`/`SENHA_ENVIO_APP`). Todas degradam sem crashar.
+- ✅ **Convite para grupo** — substitui o "adicionar participante direto" (falha de consentimento):
+  dono convida → push → convidado **aceita/recusa**. **Front precisa migrar** — handoff
+  `convite-para-grupo-frontend.md`.
+- ✅ **Hardening do upload de foto** — guard de dimensões (`ImageReader`, teto ~40 MP) **antes** de
+  decodificar: fecha um **DoS por "decompression bomb"**. Coberto por teste.
+- ✅ **Resposta a incidente de segurança** — vazamento de credenciais no host → API fora do ar,
+  **revogação na fonte** + rotação (AWS, Firebase, JWT, e-mail), verificação. O repo nunca conteve segredo.
+
+## O que falta
+- **Fora de código:** página web pública de exclusão de conta (submissão Play Store — ver item 6).
+- **Front:** migrar pro **fluxo de convite** (o `participantes` direto foi removido).
+- **Opcional (cosmético):** limpar o warning do usuário padrão do Spring Security (não é usado; auth é JWT).
+
+Concluídos (código original): **5–11** (ver acima), mais os itens de **pós-deploy**. Não há pendência
+de código crítica. Do item 7, o lado **app** (espelhar o cálculo) segue como trabalho do front.
