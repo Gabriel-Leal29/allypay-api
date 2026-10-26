@@ -15,8 +15,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
+import javax.imageio.ImageIO;
+import javax.imageio.ImageReader;
+import javax.imageio.stream.ImageInputStream;
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.util.Iterator;
 import java.util.UUID;
 
 @Service
@@ -28,6 +33,9 @@ public class UsuarioService {
     private final RefreshTokenService refreshTokenService;
     private final S3Service s3Service;
     private final FotoPerfilResolver fotoPerfilResolver;
+
+    // Teto de dimensões da imagem antes de decodificar: barra "decompression bombs"
+    private static final long MAX_PIXELS = 40_000_000L;
 
     public PerfilResponse perfil(Usuario usuario) {
         return toResponse(usuario);
@@ -57,7 +65,9 @@ public class UsuarioService {
     public PerfilResponse atualizarFoto(Usuario usuario, MultipartFile arquivo) {
         validarImagem(arquivo);
 
-        byte[] imagem = redimensionar(arquivo);
+        byte[] original = lerBytes(arquivo);
+        validarDimensoes(original); // barra a "bomba" ANTES de decodificar
+        byte[] imagem = redimensionar(original);
 
         String chaveAntiga = usuario.getFotoChave();
         String novaChave = "usuarios/" + usuario.getId() + "/" + UUID.randomUUID() + ".jpg";
@@ -99,10 +109,43 @@ public class UsuarioService {
         }
     }
 
-    private byte[] redimensionar(MultipartFile arquivo) {
+    private byte[] lerBytes(MultipartFile arquivo) {
+        try {
+            return arquivo.getBytes();
+        } catch (IOException e) {
+            throw new RegraNegocioException("Não foi possível ler o arquivo enviado.");
+        }
+    }
+
+    private void validarDimensoes(byte[] bytes) {
+        validarDimensoes(bytes, MAX_PIXELS);
+    }
+
+    void validarDimensoes(byte[] bytes, long maxPixels) {
+        try (ImageInputStream iis = ImageIO.createImageInputStream(new ByteArrayInputStream(bytes))) {
+            Iterator<ImageReader> readers = ImageIO.getImageReaders(iis);
+            if (!readers.hasNext()) {
+                throw new RegraNegocioException("Arquivo não é uma imagem válida.");
+            }
+            ImageReader reader = readers.next();
+            try {
+                reader.setInput(iis);
+                long pixels = (long) reader.getWidth(0) * reader.getHeight(0);
+                if (pixels > maxPixels) {
+                    throw new RegraNegocioException("Imagem com dimensões muito grandes.");
+                }
+            } finally {
+                reader.dispose();
+            }
+        } catch (IOException e) {
+            throw new RegraNegocioException("Não foi possível ler a imagem.");
+        }
+    }
+
+    private byte[] redimensionar(byte[] original) {
         try {
             ByteArrayOutputStream saida = new ByteArrayOutputStream();
-            Thumbnails.of(arquivo.getInputStream())
+            Thumbnails.of(new ByteArrayInputStream(original))
                     .size(256, 256)
                     .crop(Positions.CENTER)
                     .outputFormat("jpg")
