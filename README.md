@@ -29,7 +29,17 @@ O profile `dev` (`application-dev.properties`) aponta o S3 para o SeaweedFS. Rod
 
 Ou defina `SPRING_PROFILES_ACTIVE=dev` no ambiente / na configuração de run da IDE.
 
-> **.env em dev:** não defina `APP_AWS_ACCESS_KEY`, `APP_AWS_SECRET_KEY` nem `APP_AWS_BUCKET` apontando para a AWS real — variáveis de ambiente têm precedência sobre o profile e fariam a app usar o S3 de produção. O profile `dev` já fornece as credenciais do SeaweedFS.
+### Configuração via `.env`
+
+Para e-mail, Firebase e afins em dev, copie o template e preencha:
+
+```bash
+cp .env.example .env
+```
+
+O `.env` é carregado automaticamente (`spring.config.import` em `application.properties`) e **não é versionado**. As chaves em MAIÚSCULO alimentam os placeholders `${...}` do `application.properties`.
+
+> **Não** coloque `APP_AWS_ACCESS_KEY`, `APP_AWS_SECRET_KEY` nem `APP_AWS_BUCKET` apontando para a AWS real — isso faria a app usar o S3 de produção. Em dev o profile `dev` já aponta o S3 para o SeaweedFS local.
 
 ### Testando de um celular/emulador
 
