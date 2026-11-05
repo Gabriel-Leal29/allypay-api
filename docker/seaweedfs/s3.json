@@ -1,0 +1,14 @@
+{
+  "identities": [
+    {
+      "name": "allypay-dev",
+      "credentials": [
+        {
+          "accessKey": "allypay-dev",
+          "secretKey": "allypay-dev-secret"
+        }
+      ],
+      "actions": ["Admin", "Read", "Write", "List", "Tagging"]
+    }
+  ]
+}

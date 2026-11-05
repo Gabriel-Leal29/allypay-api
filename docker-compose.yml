@@ -19,7 +19,24 @@ services:
       timeout: 5s
       retries: 20
 
+  # SeaweedFS: simula o S3 em desenvolvimento (API S3-compativel na porta 8333),
+  # para o upload/leitura de foto funcionar igual a producao, sem depender da AWS.
+  seaweedfs:
+    image: chrislusf/seaweedfs:3.80
+    container_name: allypay-seaweedfs
+    # all-in-one (master+volume+filer) com o gateway S3 ligado; as identidades
+    # (credenciais de dev) vem do s3.json montado como somente-leitura.
+    command: "server -dir=/data -s3 -s3.config=/etc/seaweedfs/s3.json -s3.port=8333"
+    ports:
+      - "8333:8333"   # API S3
+      - "8888:8888"   # Filer HTTP (opcional: inspecionar os arquivos no navegador)
+    volumes:
+      - allypay-seaweedfs-data:/data
+      - ./docker/seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro
+
 volumes:
   # Nome fixo: os dados sobrevivem a docker compose down (so somem com down -v).
   allypay-mysql-data:
     name: allypay-mysql-data
+  allypay-seaweedfs-data:
+    name: allypay-seaweedfs-data
