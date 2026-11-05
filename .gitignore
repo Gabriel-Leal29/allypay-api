@@ -42,3 +42,7 @@ out/
 firebase-service-account.json
 *.pem
 application-local.properties
+# Variaveis de ambiente locais (.env.example e versionado como template)
+.env
+.env.*
+!.env.example

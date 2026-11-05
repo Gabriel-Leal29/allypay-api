@@ -66,7 +66,7 @@ public class UsuarioService {
         validarImagem(arquivo);
 
         byte[] original = lerBytes(arquivo);
-        validarDimensoes(original); // barra a "bomba" ANTES de decodificar
+        validarDimensoes(original, MAX_PIXELS); // barra a "bomba" ANTES de decodificar
         byte[] imagem = redimensionar(original);
 
         String chaveAntiga = usuario.getFotoChave();
@@ -115,10 +115,6 @@ public class UsuarioService {
         } catch (IOException e) {
             throw new RegraNegocioException("Não foi possível ler o arquivo enviado.");
         }
-    }
-
-    private void validarDimensoes(byte[] bytes) {
-        validarDimensoes(bytes, MAX_PIXELS);
     }
 
     void validarDimensoes(byte[] bytes, long maxPixels) {
