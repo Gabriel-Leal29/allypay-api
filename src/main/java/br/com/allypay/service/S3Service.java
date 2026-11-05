@@ -10,12 +10,14 @@ import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
 import software.amazon.awssdk.core.async.AsyncRequestBody;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3AsyncClient;
+import software.amazon.awssdk.services.s3.S3Configuration;
 import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
 import software.amazon.awssdk.services.s3.model.GetObjectRequest;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 import software.amazon.awssdk.services.s3.presigner.model.GetObjectPresignRequest;
 
+import java.net.URI;
 import java.time.Duration;
 
 @Slf4j
@@ -34,6 +36,10 @@ public class S3Service {
     @Value("${app.aws.bucket:}")
     private String bucket;
 
+    // Endpoint de um S3 "compativel" (ex.: SeaweedFS em dev). Em branco = AWS real.
+    @Value("${app.aws.endpoint:}")
+    private String endpoint;
+
     private S3AsyncClient client;
     private S3Presigner presigner;
     private boolean configurado;
@@ -49,17 +55,30 @@ public class S3Service {
         var credenciais = StaticCredentialsProvider.create(
                 AwsBasicCredentials.create(accessKey, secretKey));
 
-        client = S3AsyncClient.builder()
+        var clientBuilder = S3AsyncClient.builder()
                 .region(Region.of(region))
-                .credentialsProvider(credenciais)
-                .build();
+                .credentialsProvider(credenciais);
 
-        presigner = S3Presigner.builder()
+        var presignerBuilder = S3Presigner.builder()
                 .region(Region.of(region))
-                .credentialsProvider(credenciais)
-                .build();
+                .credentialsProvider(credenciais);
 
-        log.info("AWS S3 configurado (regiao={}, bucket={}).", region, bucket);
+        if (!endpoint.isBlank()) {
+            // S3-compativeis exigem o endpoint explicito e path-style (bucket no caminho,
+            // nao como subdominio do host) — o esquema de virtual-host da AWS nao se aplica.
+            URI uri = URI.create(endpoint);
+            clientBuilder.endpointOverride(uri).forcePathStyle(true);
+            presignerBuilder.endpointOverride(uri)
+                    .serviceConfiguration(S3Configuration.builder()
+                            .pathStyleAccessEnabled(true)
+                            .build());
+        }
+
+        client = clientBuilder.build();
+        presigner = presignerBuilder.build();
+
+        log.info("AWS S3 configurado (regiao={}, bucket={}, endpoint={}).",
+                region, bucket, endpoint.isBlank() ? "padrao AWS" : endpoint);
     }
 
     @PreDestroy
