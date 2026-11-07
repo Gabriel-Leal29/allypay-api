@@ -188,8 +188,6 @@ public class GrupoService {
                 .toList();
 
         return new ResumoGrupoResponse(
-                grupo.getId(),
-                grupo.getNomeGrupo(),
                 totalDespesas,
                 valorPorPessoa,
                 participantes

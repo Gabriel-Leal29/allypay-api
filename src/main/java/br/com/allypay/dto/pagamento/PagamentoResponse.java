@@ -10,8 +10,6 @@ public record PagamentoResponse(
         Long id,
         BigDecimal valor,
         LocalDate data,
-        Long grupoId,
-        String grupoNome,
         UsuarioResumoResponse pagador,
         UsuarioResumoResponse recebedor,
         StatusPagamento status

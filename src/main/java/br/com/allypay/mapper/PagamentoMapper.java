@@ -17,8 +17,6 @@ public class PagamentoMapper {
                 pagamento.getId(),
                 pagamento.getValor(),
                 pagamento.getData(),
-                pagamento.getGrupo().getId(),
-                pagamento.getGrupo().getNomeGrupo(),
                 usuarioResumoMapper.toResumo(pagamento.getPagador()),
                 usuarioResumoMapper.toResumo(pagamento.getRecebedor()),
                 pagamento.getStatus()
