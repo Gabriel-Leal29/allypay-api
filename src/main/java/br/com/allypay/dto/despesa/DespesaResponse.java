@@ -13,8 +13,6 @@ public record DespesaResponse(
         BigDecimal valor,
         LocalDate data,
         Categoria categoria,
-        Long grupoId,
-        String grupoNome,
         UsuarioResumoResponse pagoPor,
         List<Long> participantesIds
 ) {

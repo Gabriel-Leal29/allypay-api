@@ -1,7 +1,7 @@
 package br.com.allypay.service;
 
 import br.com.allypay.dto.dashboard.DashboardResponse;
-import br.com.allypay.dto.despesa.DespesaResponse;
+import br.com.allypay.dto.dashboard.DespesaDoDashboardResponse;
 import br.com.allypay.mapper.DespesaMapper;
 import br.com.allypay.model.Despesa;
 import br.com.allypay.model.Grupo;
@@ -78,12 +78,12 @@ public class DashboardService {
 
         BigDecimal saldoGeral = totalAReceber.subtract(totalAPagar);
 
-        List<DespesaResponse> ultimasDespesas = despesas.stream()
+        List<DespesaDoDashboardResponse> ultimasDespesas = despesas.stream()
                 .sorted(Comparator
                         .comparing(Despesa::getData, Comparator.reverseOrder())
                         .thenComparing(Despesa::getId, Comparator.reverseOrder()))
                 .limit(LIMITE_ULTIMAS_DESPESAS)
-                .map(this::toDespesaResponse)
+                .map(despesaMapper::toResponseComGrupo)
                 .toList();
 
         return new DashboardResponse(
@@ -101,9 +101,5 @@ public class DashboardService {
                 .filter(d -> d.getPagoPor().getId().equals(usuario.getId()))
                 .map(Despesa::getValor)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
-    }
-
-    private DespesaResponse toDespesaResponse(Despesa despesa) {
-        return despesaMapper.toResponse(despesa);
     }
 }
