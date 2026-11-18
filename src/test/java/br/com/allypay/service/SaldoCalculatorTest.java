@@ -43,24 +43,69 @@ class SaldoCalculatorTest {
                 .build();
     }
 
+    private Pagamento pagamentoConfirmado(Usuario pagador, Usuario recebedor, String valor) {
+        return Pagamento.builder()
+                .valor(new BigDecimal(valor))
+                .pagador(pagador)
+                .recebedor(recebedor)
+                .status(StatusPagamento.CONFIRMADO)
+                .build();
+    }
+
+    private BigDecimal soma(Map<Long, BigDecimal> saldos) {
+        return saldos.values().stream().reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
     @Test
-    @DisplayName("Divisão não exata: o centavo residual fica com quem pagou (não é redistribuído)")
-    void divisaoNaoExata_centavoResidual() {
-        // Ana paga 10,00 dividido entre os 3 → 10/3 = 3,33 (HALF_UP) por pessoa.
+    @DisplayName("Divisão não exata: o centavo que sobra entra na fatia de quem pagou e a soma dá zero")
+    void divisaoNaoExata_centavoNaFatiaDoPagador() {
+        // Ana paga 10,00 dividido entre os 3 → devedores 3,33 (HALF_UP); a fatia da Ana é 10 − 6,66 = 3,34.
         List<Despesa> despesas = List.of(despesa(ana, "10.00", List.of(ana, bruno, carla)));
 
         Map<Long, BigDecimal> saldos = calculator.calcularSaldos(
                 List.of(ana, bruno, carla), despesas, List.of());
 
-        // Ana: pagou 10 − sua fatia 3,33 = +6,67
-        assertEquals(0, saldos.get(1L).compareTo(new BigDecimal("6.67")));
-        // Bruno e Carla: −3,33 cada
+        // Ana: pagou 10 − sua fatia 3,34 = +6,66, exatamente o que Bruno e Carla devem.
+        assertEquals(0, saldos.get(1L).compareTo(new BigDecimal("6.66")));
         assertEquals(0, saldos.get(2L).compareTo(new BigDecimal("-3.33")));
         assertEquals(0, saldos.get(3L).compareTo(new BigDecimal("-3.33")));
+        assertEquals(0, soma(saldos).compareTo(BigDecimal.ZERO));
+    }
 
-        // Residual conhecido: soma dá +0,01 (o centavo que "sobra" fica com quem pagou).
-        BigDecimal soma = saldos.values().stream().reduce(BigDecimal.ZERO, BigDecimal::add);
-        assertEquals(0, soma.compareTo(new BigDecimal("0.01")));
+    @Test
+    @DisplayName("Divisão não exata arredondando para cima: a fatia de quem pagou desce e a soma dá zero")
+    void divisaoNaoExata_arredondamentoParaCima() {
+        // Ana paga 20,00 dividido entre os 3 → devedores 6,67 (HALF_UP); a fatia da Ana é 20 − 13,34 = 6,66.
+        List<Despesa> despesas = List.of(despesa(ana, "20.00", List.of(ana, bruno, carla)));
+
+        Map<Long, BigDecimal> saldos = calculator.calcularSaldos(
+                List.of(ana, bruno, carla), despesas, List.of());
+
+        assertEquals(0, saldos.get(1L).compareTo(new BigDecimal("13.34")));
+        assertEquals(0, saldos.get(2L).compareTo(new BigDecimal("-6.67")));
+        assertEquals(0, saldos.get(3L).compareTo(new BigDecimal("-6.67")));
+        assertEquals(0, soma(saldos).compareTo(BigDecimal.ZERO));
+    }
+
+    @Test
+    @DisplayName("Sobras de várias despesas não acumulam: depois dos acertos, todos ficam zerados")
+    void sobrasNaoAcumulam_grupoQuitaAteOUltimoCentavo() {
+        // Dez despesas de 10,00 da Ana entre os 3: antes, sobravam 10 centavos de crédito que ninguém devia.
+        List<Despesa> despesas = java.util.stream.IntStream.range(0, 10)
+                .mapToObj(i -> despesa(ana, "10.00", List.of(ana, bruno, carla)))
+                .toList();
+
+        // Bruno e Carla devem 3,33 × 10 = 33,30 cada e pagam exatamente isso.
+        List<Pagamento> acertos = List.of(
+                pagamentoConfirmado(bruno, ana, "33.30"),
+                pagamentoConfirmado(carla, ana, "33.30"));
+
+        Map<Long, BigDecimal> saldos = calculator.calcularSaldos(
+                List.of(ana, bruno, carla), despesas, acertos);
+
+        assertEquals(0, saldos.get(1L).compareTo(BigDecimal.ZERO));
+        assertEquals(0, saldos.get(2L).compareTo(BigDecimal.ZERO));
+        assertEquals(0, saldos.get(3L).compareTo(BigDecimal.ZERO));
     }
 
     @Test
