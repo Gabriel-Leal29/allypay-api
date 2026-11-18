@@ -112,8 +112,9 @@ Endpoints que o app recalcula localmente (offline): `GET /dashboard` · `GET /gr
 `GET /grupos/{id}/dividas`.
 
 **Lado backend — coberto por testes** (`SaldoCalculatorTest` + `GrupoServiceTest`):
-- **Divisão não exata:** R$ 10,00 entre 3 → 3,33 cada; o centavo residual fica com quem pagou
-  (soma dá +0,01, não é redistribuído).
+- **Divisão não exata:** os devedores pagam a fatia HALF_UP e quem pagou fica com o resto, absorvendo
+  a diferença. R$ 10,00 entre 3 → devedores 3,33, pagador 3,34 (recebe 6,66); R$ 20,00 entre 3 →
+  devedores 6,67, pagador 6,66. A soma dos saldos dá **zero**, então o grupo quita até o último centavo.
 - **Despesa só divide entre os participantes do snapshot** (quem não participou não deve).
 - **Só pagamentos `CONFIRMADO` abatem** a dívida.
 

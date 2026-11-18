@@ -55,10 +55,10 @@ public class SaldoCalculator {
                     .map(Despesa::getValor)
                     .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-            // Fatia da pessoa: para cada despesa em que ela é participante, valor / nº de participantes dela.
+            // Fatia da pessoa em cada despesa em que ela é participante (ver fatiaDe).
             BigDecimal minhaParteDespesas = despesas.stream()
                     .filter(d -> ehParticipante(d, id))
-                    .map(this::fatiaPorParticipante)
+                    .map(d -> fatiaDe(d, id))
                     .reduce(BigDecimal.ZERO, BigDecimal::add);
 
             BigDecimal quitacoesPagas = confirmados.stream()
@@ -86,6 +86,21 @@ public class SaldoCalculator {
     private boolean ehParticipante(Despesa despesa, Long usuarioId) {
         return despesa.getParticipantes().stream()
                 .anyMatch(u -> u.getId().equals(usuarioId));
+    }
+
+    /**
+     * Fatia de um participante da despesa. Os devedores pagam valor ÷ nº de participantes (HALF_UP);
+     * quem pagou fica com o resto (valor − fatias dos outros) e absorve a diferença do arredondamento,
+     * para mais ou para menos. Assim as fatias somam exatamente o valor da despesa e a soma dos saldos
+     * do grupo dá zero — sem centavo de crédito que ninguém deve. O app (CalculadoraResumo) usa a mesma regra.
+     */
+    private BigDecimal fatiaDe(Despesa despesa, Long usuarioId) {
+        BigDecimal fatia = fatiaPorParticipante(despesa);
+        if (!despesa.getPagoPor().getId().equals(usuarioId)) {
+            return fatia;
+        }
+        BigDecimal outros = BigDecimal.valueOf(despesa.getParticipantes().size() - 1L);
+        return despesa.getValor().subtract(fatia.multiply(outros));
     }
 
     private BigDecimal fatiaPorParticipante(Despesa despesa) {
