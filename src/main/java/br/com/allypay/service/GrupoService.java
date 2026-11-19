@@ -16,8 +16,10 @@ import br.com.allypay.model.Despesa;
 import br.com.allypay.model.Grupo;
 import br.com.allypay.model.Pagamento;
 import br.com.allypay.model.Usuario;
+import br.com.allypay.repository.ConviteRepository;
 import br.com.allypay.repository.DespesaRepository;
 import br.com.allypay.repository.GrupoRepository;
+import br.com.allypay.repository.LembreteRepository;
 import br.com.allypay.repository.PagamentoRepository;
 import br.com.allypay.validation.GrupoValidator;
 import br.com.allypay.validation.UsuarioValidator;
@@ -38,6 +40,8 @@ public class GrupoService {
     private final GrupoRepository grupoRepository;
     private final DespesaRepository despesaRepository;
     private final PagamentoRepository pagamentoRepository;
+    private final ConviteRepository conviteRepository;
+    private final LembreteRepository lembreteRepository;
     private final SaldoCalculator saldoCalculator;
     private final UsuarioResumoMapper usuarioResumoMapper;
     private final GrupoMapper grupoMapper;
@@ -104,6 +108,8 @@ public class GrupoService {
 
         pagamentoRepository.deleteByGrupo(grupo);
         despesaRepository.deleteByGrupo(grupo);
+        conviteRepository.deleteByGrupo(grupo);
+        lembreteRepository.deleteByGrupo(grupo);
         grupoRepository.delete(grupo);
     }
 

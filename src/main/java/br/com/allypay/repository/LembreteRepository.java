@@ -12,4 +12,6 @@ public interface LembreteRepository extends JpaRepository<Lembrete, Long> {
     // Limite diário: já existe lembrete deste trio (grupo, credor, devedor) a partir de `limite`?
     boolean existsByGrupoAndCredorAndDevedorAndEnviadoEmAfter(
             Grupo grupo, Usuario credor, Usuario devedor, Instant limite);
+
+    void deleteByGrupo(Grupo grupo);
 }

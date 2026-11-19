@@ -15,4 +15,6 @@ public interface ConviteRepository extends JpaRepository<Convite, Long> {
 
     // Evita convite duplicado: já existe um pendente para esse usuário neste grupo?
     boolean existsByGrupoAndConvidadoAndStatus(Grupo grupo, Usuario convidado, StatusConvite status);
+
+    void deleteByGrupo(Grupo grupo);
 }
