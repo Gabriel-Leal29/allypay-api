@@ -20,12 +20,6 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Motor de envio de notificações push (FCM). É best-effort: se o Firebase não estiver configurado,
- * não houver destinatários, ou o envio falhar, nada quebra a operação de negócio que chamou.
- * Após enviar, remove do banco os tokens que o FCM reportou como mortos (aparelho desinstalou o app,
- * token expirou etc.), para a base não acumular lixo.
- */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -35,14 +29,6 @@ public class NotificacaoService {
     private final DispositivoTokenRepository dispositivoTokenRepository;
     private final DispositivoTokenService dispositivoTokenService;
 
-    /**
-     * Envia uma notificação para todos os aparelhos dos usuários informados.
-     *
-     * @param destinatarios usuários que devem receber (cada um pode ter vários aparelhos)
-     * @param titulo        título da notificação
-     * @param corpo         texto da notificação
-     * @param dados         payload opcional (chave/valor) para o app usar (ex.: navegar até o grupo)
-     */
     public void enviarParaUsuarios(
             Collection<Usuario> destinatarios,
             String titulo,

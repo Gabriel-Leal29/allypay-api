@@ -77,11 +77,6 @@ public class DespesaService {
         }
     }
 
-    /**
-     * Snapshot de quem divide a despesa: membros do grupo no momento da criação, exceto contas
-     * excluídas (anonimizadas). Um usuário excluído continua no grupo para resolver o histórico
-     * antigo, mas não deve entrar em despesas novas — senão viraria uma fatia fantasma que ninguém paga.
-     */
     private List<Usuario> participantesAtivos(Grupo grupo) {
         return grupo.getParticipantes().stream()
                 .filter(Usuario::isAtivo)
@@ -98,10 +93,6 @@ public class DespesaService {
             return;
         }
 
-        // escreve o evento e o spring procura
-        // um @EventListener/@TransactionalEventListener
-        // q receba um DespesaCriadaEvent como parametro
-        // no caso o DespesaNotificacaoListener
         eventPublisher.publishEvent(new DespesaCriadaEvent(
                 grupo.getId(),
                 grupo.getNomeGrupo(),

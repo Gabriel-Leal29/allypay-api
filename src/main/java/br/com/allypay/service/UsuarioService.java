@@ -48,9 +48,7 @@ public class UsuarioService {
 
     @Transactional
     public void alterarSenha(Usuario usuario, AlterarSenhaRequest request) {
-        // Exige a senha atual: sem isso, quem roubar um token troca a senha da vítima.
-        // Senha errada é RegraNegocioException (400), NUNCA 401 — o app trata 401 como token
-        // inválido e mandaria o usuário para o refresh/login.
+
         if (!passwordEncoder.matches(request.senhaAtual(), usuario.getSenha())) {
             throw new RegraNegocioException("Senha atual incorreta.");
         }
@@ -66,7 +64,7 @@ public class UsuarioService {
         validarImagem(arquivo);
 
         byte[] original = lerBytes(arquivo);
-        validarDimensoes(original, MAX_PIXELS); // barra a "bomba" ANTES de decodificar
+        validarDimensoes(original, MAX_PIXELS);
         byte[] imagem = redimensionar(original);
 
         String chaveAntiga = usuario.getFotoChave();
