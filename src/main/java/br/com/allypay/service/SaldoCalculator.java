@@ -17,6 +17,7 @@ public class SaldoCalculator {
 
     public static final BigDecimal TOLERANCIA_QUITACAO = new BigDecimal("0.01");
 
+    // max q pd pagar
     public BigDecimal dividaMaxima(
             List<Usuario> participantes,
             List<Despesa> despesas,
@@ -88,12 +89,6 @@ public class SaldoCalculator {
                 .anyMatch(u -> u.getId().equals(usuarioId));
     }
 
-    /**
-     * Fatia de um participante da despesa. Os devedores pagam valor ÷ nº de participantes (HALF_UP);
-     * quem pagou fica com o resto (valor − fatias dos outros) e absorve a diferença do arredondamento,
-     * para mais ou para menos. Assim as fatias somam exatamente o valor da despesa e a soma dos saldos
-     * do grupo dá zero — sem centavo de crédito que ninguém deve. O app (CalculadoraResumo) usa a mesma regra.
-     */
     private BigDecimal fatiaDe(Despesa despesa, Long usuarioId) {
         BigDecimal fatia = fatiaPorParticipante(despesa);
         if (!despesa.getPagoPor().getId().equals(usuarioId)) {
@@ -111,11 +106,7 @@ public class SaldoCalculator {
         return despesa.getValor().divide(BigDecimal.valueOf(n), 2, RoundingMode.HALF_UP);
     }
 
-    /**
-     * Média informativa (total das despesas ÷ nº de participantes) usada só para exibição no resumo.
-     * NÃO é a base do saldo — os saldos são rateados por despesa (ver calcularSaldos). Quando a
-     * composição de participantes variou entre despesas, este agregado é apenas aproximado.
-     */
+    // media informativa
     public BigDecimal valorPorPessoa(List<Despesa> despesas, int quantidadeParticipantes) {
         if (quantidadeParticipantes == 0) {
             return BigDecimal.ZERO;

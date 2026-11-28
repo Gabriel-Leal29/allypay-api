@@ -18,11 +18,6 @@ public class LembreteNotificacaoListener {
 
     private final NotificacaoService notificacaoService;
 
-    /**
-     * Envia o push do lembrete após o commit do registro (AFTER_COMMIT + fallbackExecution, mesmo
-     * molde dos outros listeners). O texto é escrito aqui (servidor), não pelo app — de propósito,
-     * para não virar canal de recado livre.
-     */
     @Async
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void aoEnviarLembrete(LembreteEvent evento) {

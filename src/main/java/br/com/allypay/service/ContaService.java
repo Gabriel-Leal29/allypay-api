@@ -24,15 +24,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-/**
- * Exclusão de conta (LGPD + requisito da Play Store).
- * <p>
- * Não apaga a linha do usuário: anonimiza os dados pessoais e desativa o acesso
- * ({@code ativo = false}). O registro precisa continuar existindo porque as despesas
- * guardam um snapshot de quem participou e o rateio dos <b>outros</b> membros depende
- * dele — apagar reescreveria retroativamente a conta de todo mundo. Nas listas o usuário
- * aparece como "Usuário excluído".
- */
 @Service
 @RequiredArgsConstructor
 public class ContaService {
@@ -71,12 +62,6 @@ public class ContaService {
         }
     }
 
-    /**
-     * Resolve os acertos AGUARDANDO_CONFIRMACAO em que o excluído é o RECEBEDOR. Cada um é confirmado
-     * só até a dívida real do pagador (mesma checagem do registrar) — o que passar disso seria um acerto
-     * inventado e é descartado. Silencioso (não passa pelo fluxo de notificação). Acertos em que o excluído
-     * é o PAGADOR não são tocados: o recebedor continua ativo e decide normalmente.
-     */
     private void resolverAcertosPendentesRecebidos(Usuario recebedor) {
         List<Pagamento> pendentes = pagamentoRepository
                 .findByRecebedorAndStatus(recebedor, StatusPagamento.AGUARDANDO_CONFIRMACAO);
@@ -108,11 +93,9 @@ public class ContaService {
         transferirGruposDoDono(usuario);
         resolverAcertosPendentesRecebidos(usuario);
 
-        // Guarda a chave da foto para remover do S3
         String fotoChave = usuario.getFotoChave();
 
-        // Anonimiza os dados pessoais. O e-mail vira uma sentinela única (constraint unique +
-        // é a chave de login); a senha vira um hash aleatório que ninguém conhece a origem.
+        // Anonimiza os dados pessoais
         usuario.setNome(NOME_ANONIMO);
         usuario.setEmail("excluido+" + usuario.getId() + "@allypay.local");
         usuario.setSenha(passwordEncoder.encode(UUID.randomUUID().toString()));

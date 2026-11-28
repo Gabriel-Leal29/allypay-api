@@ -18,11 +18,6 @@ public class PagamentoNotificacaoListener {
 
     private final NotificacaoService notificacaoService;
 
-    /**
-     * Notifica o destinatario após o commit do registro do pagamento (AFTER_COMMIT + fallbackExecution,
-     * mesmo motivo do listener de despesa: o registrar não é @Transactional, o save() commita sozinho).
-     * @Async tira o envio ao FCM da thread da requisição.
-     */
     @Async
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void aoRegistrarPagamento(PagamentoNotificacaoEvent evento) {

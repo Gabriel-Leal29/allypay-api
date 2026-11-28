@@ -29,7 +29,6 @@ import java.util.List;
 @RequiredArgsConstructor
 public class LembreteService {
 
-    // Fuso do limite "um lembrete por dia civil" — reseta à meia-noite no Brasil (casa com "hoje/amanhã").
     private static final ZoneId ZONA = ZoneId.of("America/Sao_Paulo");
 
     private final GrupoValidator grupoValidator;

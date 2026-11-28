@@ -17,12 +17,6 @@ import java.time.Instant;
 import java.util.Base64;
 import java.util.HexFormat;
 
-/**
- * Gerencia os refresh tokens (sessões de longa duração).
- * <p>
- * O cliente recebe o token cru uma única vez; no banco fica apenas o SHA-256.
- * Cada uso rotaciona o token (o antigo é revogado e um novo é emitido).
- */
 @Service
 @RequiredArgsConstructor
 public class RefreshTokenService {
