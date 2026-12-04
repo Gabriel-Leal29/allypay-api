@@ -15,14 +15,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 
-/**
- * Inicializa o Firebase Admin SDK a partir do JSON da service account. As credenciais podem vir de:
- * <ul>
- *   <li>{@code FIREBASE_CREDENTIALS_JSON} — o <b>conteúdo</b> do JSON (para hosts sem filesystem, ex.: Railway);</li>
- *   <li>{@code FIREBASE_CREDENTIALS_PATH} — o <b>caminho</b> de um arquivo (desenvolvimento local).</li>
- * </ul>
- * O conteúdo tem prioridade. Sem nenhum dos dois, o push fica desativado (sem quebrar o boot).
- */
 @Slf4j
 @Configuration
 public class FirebaseConfig {

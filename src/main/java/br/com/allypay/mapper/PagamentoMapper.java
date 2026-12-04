@@ -5,7 +5,6 @@ import br.com.allypay.model.Pagamento;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
-/** Mapeia Pagamento → PagamentoResponse. */
 @Component
 @RequiredArgsConstructor
 public class PagamentoMapper {

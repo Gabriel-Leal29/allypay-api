@@ -17,7 +17,7 @@ public class SaldoCalculator {
 
     public static final BigDecimal TOLERANCIA_QUITACAO = new BigDecimal("0.01");
 
-    // max q pd pagar
+    // Teto de uma quitação: nem o pagador paga mais do que deve, nem o recebedor recebe mais do que tem a receber.
     public BigDecimal dividaMaxima(
             List<Usuario> participantes,
             List<Despesa> despesas,
@@ -56,7 +56,6 @@ public class SaldoCalculator {
                     .map(Despesa::getValor)
                     .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-            // Fatia da pessoa em cada despesa em que ela é participante (ver fatiaDe).
             BigDecimal minhaParteDespesas = despesas.stream()
                     .filter(d -> ehParticipante(d, id))
                     .map(d -> fatiaDe(d, id))
@@ -106,7 +105,7 @@ public class SaldoCalculator {
         return despesa.getValor().divide(BigDecimal.valueOf(n), 2, RoundingMode.HALF_UP);
     }
 
-    // media informativa
+    // Média simples, só informativa: o rateio real é por despesa (calcularSaldos).
     public BigDecimal valorPorPessoa(List<Despesa> despesas, int quantidadeParticipantes) {
         if (quantidadeParticipantes == 0) {
             return BigDecimal.ZERO;

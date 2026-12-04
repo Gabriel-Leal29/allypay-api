@@ -68,7 +68,6 @@ public class RefreshTokenService {
                 .ifPresent(refreshTokenRepository::delete);
     }
 
-    /** Revoga todas as sessões do usuário — usado ao trocar a senha. */
     @Transactional
     public void revogarTodas(Usuario usuario) {
         refreshTokenRepository.deleteByUsuario(usuario);

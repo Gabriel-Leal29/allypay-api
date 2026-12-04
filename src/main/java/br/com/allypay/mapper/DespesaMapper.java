@@ -9,11 +9,6 @@ import org.springframework.stereotype.Component;
 
 import java.util.List;
 
-/**
- * Mapeia Despesa para DTOs de resposta. Dois mapeamentos: {@link #toResponse} para o recurso
- * aninhado ({@code /grupos/{id}/despesas}), onde o grupo já está na URL; e
- * {@link #toResponseComGrupo} para o dashboard, que mistura grupos e precisa do grupo em cada item.
- */
 @Component
 @RequiredArgsConstructor
 public class DespesaMapper {

@@ -26,28 +26,24 @@ public class PagamentoNotificacaoListener {
 
         switch (evento.tipoEvento()) {
             case AGUARDANDO_CONFIRMACAO:
-                // Vai para o recebedor: quem registrou (o pagador) é o "ator" do texto.
                 titulo = "Pagamento aguardando confirmação";
                 corpo = evento.pagadorNome() + " registrou um pagamento de "
                         + FormatadorMoeda.reais(evento.valor()) + " para você. Confirme se recebeu.";
                 break;
 
             case CONFIRMADO:
-                // Vai para o pagador: quem confirmou o recebimento é o recebedor.
                 titulo = "Pagamento confirmado";
                 corpo = evento.recebedorNome() + " confirmou o recebimento do pagamento de "
                         + FormatadorMoeda.reais(evento.valor()) + ".";
                 break;
 
             case REJEITADO:
-                // Vai para o pagador: quem rejeitou é o recebedor.
                 titulo = "Pagamento rejeitado";
                 corpo = evento.recebedorNome() + " rejeitou o recebimento do pagamento de "
                         + FormatadorMoeda.reais(evento.valor()) + ".";
                 break;
 
             default:
-                // Status sem notificação definida: não envia nada.
                 return;
         }
 
