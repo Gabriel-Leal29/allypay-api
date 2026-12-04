@@ -83,7 +83,6 @@ public class DespesaService {
                 .collect(Collectors.toCollection(ArrayList::new));
     }
 
-    /** Notifica os demais participantes (todos menos o autor) sobre a nova despesa. */
     private void publicarDespesaCriada(Grupo grupo, Usuario autor, Despesa despesa) {
         List<Usuario> destinatarios = grupo.getParticipantes().stream()
                 .filter(participante -> !participante.getId().equals(autor.getId()))

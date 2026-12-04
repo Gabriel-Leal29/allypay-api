@@ -22,12 +22,10 @@ public class Convite {
     @JoinColumn(name = "grupo_id", nullable = false)
     private Grupo grupo;
 
-    // Quem foi convidado (recebe o convite e decide aceitar/recusar).
     @ManyToOne(optional = false)
     @JoinColumn(name = "convidado_id", nullable = false)
     private Usuario convidado;
 
-    // Quem convidou (o dono do grupo) — usado no texto da notificação.
     @ManyToOne(optional = false)
     @JoinColumn(name = "convidado_por_id", nullable = false)
     private Usuario convidadoPor;

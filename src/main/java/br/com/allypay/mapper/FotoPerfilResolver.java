@@ -8,11 +8,6 @@ import org.springframework.stereotype.Component;
 
 import java.time.Duration;
 
-/**
- * Ponto único que resolve a foto de perfil (chave no S3) para uma URL assinada temporária.
- * Centraliza o @Value da validade + a checagem de S3 configurado, para não duplicar essa lógica
- * entre o UsuarioResumoMapper e o UsuarioService.
- */
 @Component
 @RequiredArgsConstructor
 public class FotoPerfilResolver {

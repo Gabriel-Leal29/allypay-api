@@ -40,10 +40,8 @@ public class LembreteService {
     private final ApplicationEventPublisher eventPublisher;
 
     public void enviar(Long grupoId, LembreteRequest request, Usuario credor) {
-        // 1) Quem chama participa do grupo (senão 403).
         Grupo grupo = grupoValidator.validarParticipante(grupoId, credor);
 
-        // 2) Devedor existe (senão 404) e participa do grupo (senão 400).
         Usuario devedor = usuarioValidator.buscarPorId(request.devedorId());
         boolean devedorNoGrupo = grupo.getParticipantes().stream()
                 .anyMatch(u -> u.getId().equals(devedor.getId()));
@@ -51,23 +49,21 @@ public class LembreteService {
             throw new RegraNegocioException("O usuário não faz parte deste grupo.");
         }
 
-        // 3) Não pode lembrar a si mesmo.
         if (devedor.getId().equals(credor.getId())) {
             throw new RegraNegocioException("Você não pode enviar um lembrete para si mesmo.");
         }
 
-        // 4) Conta excluída não tem para onde receber push.
+        // Conta excluída não tem para onde receber push.
         if (!devedor.isAtivo()) {
             throw new RegraNegocioException("Não é possível enviar lembrete para uma conta excluída.");
         }
 
-        // 5) O devedor realmente deve ao credor neste grupo (mesma conta do "quem paga quem").
+        // O devedor realmente deve ao credor neste grupo (mesma conta do "quem paga quem").
         BigDecimal valor = dividaDoDevedor(grupo, devedor, credor);
         if (valor.signum() <= 0) {
             throw new RegraNegocioException("Este usuário não tem dívidas com você neste grupo.");
         }
 
-        // 6) Limite de 1 lembrete por dia (civil) para o trio grupo/credor/devedor.
         Instant inicioDoDia = LocalDate.now(ZONA).atStartOfDay(ZONA).toInstant();
         if (lembreteRepository.existsByGrupoAndCredorAndDevedorAndEnviadoEmAfter(
                 grupo, credor, devedor, inicioDoDia)) {
@@ -83,7 +79,6 @@ public class LembreteService {
                 .enviadoEm(Instant.now())
                 .build());
 
-        // Dispara o push depois do commit (o listener monta o texto).
         eventPublisher.publishEvent(new LembreteEvent(
                 grupo.getId(), grupo.getNomeGrupo(), credor.getNome(), valor, devedor));
     }

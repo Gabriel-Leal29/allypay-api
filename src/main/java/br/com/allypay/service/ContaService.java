@@ -42,13 +42,12 @@ public class ContaService {
     private final SaldoCalculator saldoCalculator;
     private final S3Service s3Service;
 
-    //Transfere os grupos que o usuário é dono para o membro ativo mais antigo (menor id).
     private void transferirGruposDoDono(Usuario dono) {
         for (Grupo grupo : grupoRepository.findByCriadoPor(dono)) {
             Optional<Usuario> novoDono = grupo.getParticipantes().stream()
                     .filter(u -> !u.getId().equals(dono.getId()))
                     .filter(Usuario::isAtivo)
-                    .min(Comparator.comparing(Usuario::getId)); //menor ID
+                    .min(Comparator.comparing(Usuario::getId)); // menor id = membro mais antigo
 
             if (novoDono.isPresent()) {
                 grupo.setCriadoPor(novoDono.get());
@@ -95,7 +94,6 @@ public class ContaService {
 
         String fotoChave = usuario.getFotoChave();
 
-        // Anonimiza os dados pessoais
         usuario.setNome(NOME_ANONIMO);
         usuario.setEmail("excluido+" + usuario.getId() + "@allypay.local");
         usuario.setSenha(passwordEncoder.encode(UUID.randomUUID().toString()));
@@ -103,12 +101,10 @@ public class ContaService {
         usuario.setAtivo(false);
         usuarioRepository.save(usuario);
 
-        // Encerra tudo que dá acesso ou permite contato.
         refreshTokenService.revogarTodas(usuario);
         dispositivoTokenService.removerTodosDoUsuario(usuario);
         codigoRecuperacaoRepository.deleteByUsuario(usuario);
 
-        // Remove a foto do S3
         if (fotoChave != null && s3Service.estaConfigurado()) {
             try {
                 s3Service.remover(fotoChave);

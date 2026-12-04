@@ -41,7 +41,7 @@ public class RecuperacaoSenhaService {
         Optional<Usuario> usuarioOpt = usuarioRepository.findByEmail(email);
 
         if (usuarioOpt.isEmpty()) {
-            // n  achar o usuário so retorna, nao mostra q n existe no sistema
+            // Não revela se o e-mail está cadastrado.
             return;
         }
         Usuario usuario = usuarioOpt.get();
@@ -60,11 +60,9 @@ public class RecuperacaoSenhaService {
         emailService.enviarCodigoRecuperacao(usuario.getEmail(), codigo, VALIDADE_MINUTOS);
     }
 
-    // Valida o código e redefine a senha. Falhas retornam mensagem genérica.
-    // No sucesso, revoga todas as sessões
     @Transactional
     public void redefinir(String email, String codigoInformado, String senhaNova) {
-        // se n achar o usuário, n falo q ele n existe no sistema
+        // Mesma mensagem do código errado: não revela se o e-mail está cadastrado.
         Usuario usuario = usuarioRepository.findByEmail(email)
                 .orElseThrow(() -> new RegraNegocioException("Código inválido ou expirado."));
 

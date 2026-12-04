@@ -22,12 +22,10 @@ public class Lembrete {
     @JoinColumn(name = "grupo_id", nullable = false)
     private Grupo grupo;
 
-    // Quem enviou o lembrete (tem a receber).
     @ManyToOne(optional = false)
     @JoinColumn(name = "credor_id", nullable = false)
     private Usuario credor;
 
-    // Quem recebeu o lembrete (deve).
     @ManyToOne(optional = false)
     @JoinColumn(name = "devedor_id", nullable = false)
     private Usuario devedor;

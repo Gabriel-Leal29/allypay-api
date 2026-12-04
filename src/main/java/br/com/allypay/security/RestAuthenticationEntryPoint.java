@@ -11,10 +11,6 @@ import org.springframework.stereotype.Component;
 import java.io.IOException;
 import java.time.LocalDateTime;
 
-/**
- * Responde 401 (com o mesmo formato do {@code ApiErrorResponse}) quando a requisição
- * chega sem autenticação válida — inclusive token ausente, inválido ou expirado.
- */
 @Component
 public class RestAuthenticationEntryPoint implements AuthenticationEntryPoint {
 

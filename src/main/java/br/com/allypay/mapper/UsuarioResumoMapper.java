@@ -5,11 +5,6 @@ import br.com.allypay.model.Usuario;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
-/**
- * Monta o UsuarioResumoResponse de forma consistente em todo o app, resolvendo a foto de perfil
- * para uma URL assinada (via FotoPerfilResolver). Centraliza aqui pra nenhum service precisar
- * conhecer o S3.
- */
 @Component
 @RequiredArgsConstructor
 public class UsuarioResumoMapper {

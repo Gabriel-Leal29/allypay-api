@@ -58,13 +58,11 @@ public class ConviteService {
         return toResponse(convite);
     }
 
-    /** Convites que o usuário autenticado recebeu e ainda não respondeu. */
     public List<ConviteResponse> listarMeus(Usuario usuario) {
         return conviteRepository.findByConvidadoAndStatus(usuario, StatusConvite.PENDENTE)
                 .stream().map(this::toResponse).toList();
     }
 
-    /** O convidado aceita: agora sim entra no grupo. */
     @Transactional
     public void aceitar(Long conviteId, Usuario usuario) {
         Convite convite = buscarConvitePendenteDoUsuario(conviteId, usuario);
@@ -82,7 +80,6 @@ public class ConviteService {
         conviteRepository.save(convite);
     }
 
-    /** O convidado recusa: o convite é encerrado, ninguém entra no grupo. */
     @Transactional
     public void recusar(Long conviteId, Usuario usuario) {
         Convite convite = buscarConvitePendenteDoUsuario(conviteId, usuario);

@@ -75,7 +75,7 @@ public class PagamentoService {
 
         StatusPagamento status = recebedorAtivo
                 ? StatusPagamento.AGUARDANDO_CONFIRMACAO
-                : StatusPagamento.CONFIRMADO; //recebedor inativo, conta excluida
+                : StatusPagamento.CONFIRMADO;
 
         Pagamento pagamento = Pagamento.builder()
                 .valor(request.valor())
@@ -121,8 +121,8 @@ public class PagamentoService {
 
     private void publicarPagamento(Grupo grupo, Pagamento pagamento) {
         Usuario destinatario = pagamento.getStatus() == StatusPagamento.AGUARDANDO_CONFIRMACAO
-                ? pagamento.getRecebedor()   // criação:  avisa o recebedor
-                : pagamento.getPagador();    // confirmado/rejeitado: avisa o pagador
+                ? pagamento.getRecebedor()
+                : pagamento.getPagador();
 
         eventPublisher.publishEvent(new PagamentoNotificacaoEvent(
                 grupo.getId(),
@@ -186,7 +186,6 @@ public class PagamentoService {
             return toResponse(pagamento);
         }
 
-        // Só dá para transicionar a partir de PENDENTE.
         if (atual != StatusPagamento.AGUARDANDO_CONFIRMACAO) {
             String estado = atual == StatusPagamento.CONFIRMADO ? "confirmado" : "rejeitado";
             throw new RegraNegocioException(
