@@ -8,7 +8,6 @@ import org.springframework.stereotype.Component;
 
 import java.util.List;
 
-/** Mapeia Grupo → GrupoResponse (dono + participantes já com foto resolvida). */
 @Component
 @RequiredArgsConstructor
 public class GrupoMapper {

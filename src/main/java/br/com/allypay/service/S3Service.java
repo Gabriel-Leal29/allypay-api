@@ -135,7 +135,6 @@ public class S3Service {
         return configurado;
     }
 
-    /** Sobe (ou substitui) um objeto no bucket. */
     public void enviar(String chave, byte[] conteudo, String contentType) {
         exigirConfigurado();
 

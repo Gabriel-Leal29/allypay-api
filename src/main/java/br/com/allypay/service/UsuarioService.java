@@ -56,7 +56,6 @@ public class UsuarioService {
         usuario.setSenha(passwordEncoder.encode(request.senhaNova()));
         usuarioRepository.save(usuario);
 
-        // Revoga todas as sessões — o usuário refaz o login em todos os aparelhos.
         refreshTokenService.revogarTodas(usuario);
     }
 

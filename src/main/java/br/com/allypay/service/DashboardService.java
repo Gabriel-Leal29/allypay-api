@@ -49,7 +49,6 @@ public class DashboardService {
         Map<Long, List<Pagamento>> pagamentosPorGrupo = pagamentos.stream()
                 .collect(Collectors.groupingBy(p -> p.getGrupo().getId()));
 
-        // Quanto o usuário desembolsou em despesas, somando todos os grupos.
         // Quitações são acertos de dívida, não gasto, então não entram aqui.
         BigDecimal totalGasto = somarPagasPor(despesas, usuario);
 

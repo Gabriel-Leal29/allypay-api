@@ -23,7 +23,6 @@ public class DispositivoToken {
     @JoinColumn(name = "usuario_id", nullable = false)
     private Usuario usuario;
 
-    // Token do FCM: string longa; unico para não duplicar o mesmo aparelho.
     @Column(nullable = false, unique = true, length = 512)
     private String token;
 

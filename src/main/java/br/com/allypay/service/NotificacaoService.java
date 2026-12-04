@@ -68,7 +68,6 @@ public class NotificacaoService {
         limparTokensMortos(resposta, tokens);
     }
 
-    /** Detecta os tokens que o FCM rejeitou por serem inválidos/não registrados e os remove. */
     private void limparTokensMortos(BatchResponse resposta, List<String> tokens) {
         if (resposta.getFailureCount() == 0) {
             return;

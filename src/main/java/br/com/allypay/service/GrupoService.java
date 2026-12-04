@@ -130,13 +130,11 @@ public class GrupoService {
         boolean solicitanteEhDono = !legado
                 && grupo.getCriadoPor().getId().equals(solicitante.getId());
 
-        // O dono remove qualquer participante; um membro só pode remover a si mesmo (sair do grupo).
         if (!legado && !solicitanteEhDono && !removendoSiMesmo) {
             throw new AcessoNegadoException(
                     "Apenas o dono do grupo pode remover outros participantes.");
         }
 
-        // O dono não pode sair do próprio grupo — deve excluí-lo.
         if (!legado && grupo.getCriadoPor().getId().equals(alvo.getId())) {
             throw new RegraNegocioException(
                     "O dono não pode sair do grupo. Exclua o grupo para encerrá-lo.");
